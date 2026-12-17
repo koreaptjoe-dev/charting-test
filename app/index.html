@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Charting">
+<title>TheraFit Charting</title>
+<style>
+  :root { --navy: #1B3A5C; --line: #d5d9de; --muted: #5f6b76; --ok: #0F6E56; --okbg: #E1F5EE; --warn: #854F0B; --warnbg: #FAEEDA; --bad: #A32D2D; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.45 -apple-system, system-ui, sans-serif; margin: 0; color: #1c2126; background: #f4f5f7;
+         padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px); }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 4px 0 2px; } .sub { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .tag { font-size: 13px; padding: 2px 9px; border-radius: 8px; white-space: nowrap; background: #eceef1; color: var(--muted); }
+  .tag.ok { background: var(--okbg); color: var(--ok); } .tag.warn { background: var(--warnbg); color: var(--warn); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input[type=text], textarea { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid #aab2bb; border-radius: 8px; background: #fff; }
+  textarea { min-height: 64px; resize: vertical; }
+  button { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #aab2bb; background: #fff; color: #1c2126; margin-top: 10px; }
+  button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .prev { background: #eef1f4; border-radius: 8px; padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
+  .back { width: auto; border: 0; background: none; color: var(--navy); padding: 4px 0; margin: 0 0 6px; }
+  .note { font-size: 14px; color: var(--muted); } .err { color: var(--bad); } .good { color: var(--ok); }
+  summary { color: var(--navy); font-size: 14px; margin-top: 6px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
+const KEY = 'charting-app-v1';
+const MAC = 'https://MacBook-Air.local:8443/app-sync';
+const REQUIRED = ['vas', 'subjective', 'tx', 'plan'];
+const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM' };
+
+const demo = () => {
+  const today = new Date(); today.setHours(9, 30, 0, 0);
+  const at = h => today.getTime() + h * 36e5;
+  const prev = (vas, s, tx, plan) => ({ date: '14/12/2026', vas, subjective: s, tx, plan,
+    soap: 'Objective (baseline 02/12/2026)\nROM (pain-free active): Flexion 140, ER 45.\nMMT: ER 4-/5.\nTests: Neer positive.\n\nGoal\nShort-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.' });
+  return { patients: [
+    { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev('4/10', 'Pain after golf practice.', 'GH mobilization, cuff strengthening.', 'Progress loading.') },
+    { pin: '9000002', name: 'Demo Patient B', checkIn: at(1.5), visitNo: 5, prev: prev('5-6/10', 'Stiffness in the morning.', 'Soft tissue release, stretching.', 'Continue current plan.') },
+    { pin: '9000003', name: 'Demo Patient C', checkIn: at(4), visitNo: 6, prev: prev('3/10', 'Better with daily activities.', 'Core stability exercise.', 'Add single-leg work.') },
+  ], drafts: {}, lastSync: null };
+};
+
+let state = JSON.parse(localStorage.getItem(KEY) || 'null') || demo();
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+const h = (tag, props = {}, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.flat().filter(k => k != null && k !== false));
+  return el;
+};
+
+const due = p => p.visitNo && p.visitNo % 3 === 0;
+function missing(p) {
+  const d = state.drafts[p.pin] || {};
+  const m = REQUIRED.filter(k => !(d[k] || '').trim());
+  if (due(p) && !d.notReassessed && !(d.rom || '').trim()) m.push('rom');
+  return m;
+}
+function status(p) {
+  const d = state.drafts[p.pin];
+  if (!d || !Object.values(d).some(v => v)) return ['Not started', ''];
+  const m = missing(p);
+  return m.length ? [LABEL[m[0]] + ' missing', 'warn'] : ['Ready', 'ok'];
+}
+const hoursLeft = p => Math.floor((p.checkIn + 48 * 36e5 - Date.now()) / 36e5);
+const time = p => new Date(p.checkIn).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function listView() {
+  const ready = state.patients.filter(p => status(p)[1] === 'ok').length;
+  const started = state.patients.filter(p => status(p)[0] !== 'Not started').length;
+  const msg = h('p', { className: 'note', id: 'syncmsg' });
+  if (state.lastSync) { msg.textContent = state.lastSync.text; msg.classList.add(state.lastSync.ok ? 'good' : 'err'); }
+  return [
+    h('h1', {}, 'Today · ' + new Date().toLocaleDateString('en-GB')),
+    h('p', { className: 'sub' }, started + ' drafts · ' + ready + ' ready'),
+    h('div', { className: 'card' }, state.patients.map(p => {
+      const [text, cls] = status(p);
+      return h('div', { className: 'row', onclick: () => location.hash = '#/p/' + p.pin },
+        h('span', {}, time(p) + '  ' + p.name), h('span', { className: 'tag ' + cls }, text));
+    })),
+    h('button', { onclick: addPatient }, 'Add patient'),
+    h('button', { className: 'primary', onclick: sync }, 'Sync with Mac'),
+    msg,
+    h('p', { className: 'note' }, 'Demo data only. Do not enter real patient information yet.'),
+  ];
+}
+
+function entryView(p) {
+  const d = state.drafts[p.pin] || (state.drafts[p.pin] = {});
+  const field = (key, label, multi) => {
+    const el = h(multi ? 'textarea' : 'input', { value: d[key] || '', autocapitalize: 'sentences',
+      oninput: () => { d[key] = el.value; save(); refresh(); } });
+    if (!multi) el.type = 'text';
+    return [h('label', {}, label), el];
+  };
+  const stat = h('p', { className: 'note' });
+  const refresh = () => { const [t, c] = status(p); stat.textContent = 'Status: ' + t; stat.className = 'note ' + (c === 'ok' ? 'good' : ''); };
+  const left = hoursLeft(p);
+  const prev = p.prev
+    ? [h('label', {}, 'Previous visit · ' + p.prev.date),
+       h('div', { className: 'prev' }, 'VAS ' + p.prev.vas + '\nS: ' + p.prev.subjective + '\nTx: ' + p.prev.tx + '\nPlan: ' + p.prev.plan,
+         p.prev.soap && h('details', {}, h('summary', {}, 'Show full SOAP'), h('div', {}, p.prev.soap)))]
+    : [h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')];
+  const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; save(); refresh(); } });
+  const re = due(p) ? h('div', { className: 'card' },
+      h('span', { className: 'tag warn' }, 'Reassessment due today'),
+      field('rom', 'ROM (pain-free active)'), field('mmt', 'MMT'), field('tests', 'Tests'),
+      h('label', { className: 'check' }, box, 'Not reassessed today')) : null;
+  refresh();
+  return [
+    h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
+    h('h1', {}, p.name),
+    h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
+    h('div', { className: 'card' }, prev),
+    h('div', { className: 'card' }, field('vas', 'VAS'), field('subjective', 'Subjective', true), field('tx', 'Treatment today', true), field('plan', 'Plan', true)),
+    re,
+    stat,
+    h('p', { className: 'note' + (left < 12 ? ' err' : '') }, left > 0 ? 'EMR deadline: ' + left + ' h left' : 'EMR deadline passed'),
+    h('button', { className: 'primary', onclick: () => location.hash = '' }, 'Done'),
+  ];
+}
+
+function addPatient() {
+  const name = (prompt('Patient name') || '').trim(); if (!name) return;
+  const pin = (prompt('PIN') || '').trim(); if (!/^\d{5,10}$/.test(pin)) return alert('PIN must be 5-10 digits.');
+  if (state.patients.some(p => p.pin === pin)) return alert('Already in the list.');
+  state.patients.push({ pin, name, checkIn: Date.now(), visitNo: null, prev: null, added: true });
+  save(); render();
+}
+
+async function sync() {
+  const ready = state.patients.filter(p => status(p)[1] === 'ok');
+  const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
+  try {
+    const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin] })) }) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const r = await res.json();
+    const sent = new Set(r.received);
+    const kept = state.patients.filter(p => !sent.has(p.pin));
+    sent.forEach(pin => delete state.drafts[pin]);
+    state.patients = [...kept, ...r.patients.filter(n => !kept.some(k => k.pin === n.pin))];
+    state.lastSync = { ok: true, text: sent.size + ' sent to Mac · ' + kept.filter(p => status(p)[0] !== 'Not started').length + ' not sent (incomplete) · ' + r.patients.length + ' loaded for next visit' };
+  } catch (e) {
+    state.lastSync = { ok: false, text: 'Sync failed. Check that the phone and Mac are on the same Wi-Fi. (' + e.name + ')' };
+  }
+  save(); render();
+}
+
+function render() {
+  const m = location.hash.match(/^#\/p\/(\d+)$/);
+  const p = m && state.patients.find(x => x.pin === m[1]);
+  document.getElementById('app').replaceChildren(...(p ? entryView(p) : listView()).flat().filter(Boolean));
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
