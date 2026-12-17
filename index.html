@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Charting test</title>
+<style>
+  body { font: 16px -apple-system, sans-serif; margin: 0; padding: 16px; max-width: 480px; }
+  h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+  .warn { background: #FAEEDA; color: #633806; padding: 10px; border-radius: 8px; font-size: 14px; }
+  input[type=text], button { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #999; }
+  button { background: #1B3A5C; color: #fff; border: none; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; margin: 0; }
+  dt { color: #666; } dd { margin: 0; }
+  ol { padding-left: 20px; font-size: 14px; } #msg { font-size: 14px; color: #0F6E56; min-height: 20px; }
+</style>
+</head>
+<body>
+<h1>차팅 앱 시험 화면</h1>
+<p class="warn">시험용입니다. 실제 환자 이름이나 정보를 넣지 마세요.</p>
+
+<h2>1. 저장 시험</h2>
+<dl>
+  <dt>홈 화면 앱으로 실행</dt><dd id="standalone"></dd>
+  <dt>영구 저장 허용</dt><dd id="persist"></dd>
+  <dt>처음 저장한 날</dt><dd id="first"></dd>
+  <dt>지난 날 수</dt><dd id="days"></dd>
+  <dt>저장된 메모</dt><dd id="count"></dd>
+</dl>
+<input type="text" id="note" placeholder="Test note" autocomplete="off">
+<button id="add">저장</button>
+<ol id="list"></ol>
+
+<h2>2. 전송 시험</h2>
+<button id="send">Mac으로 보내기</button>
+<h2>3. 받기 시험</h2>
+<input type="file" id="file" accept=".json,application/json">
+<p id="msg"></p>
+
+<script>
+const KEY = 'charting-test-notes';
+const $ = id => document.getElementById(id);
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+
+function render() {
+  const notes = load();
+  $('standalone').textContent = (navigator.standalone || matchMedia('(display-mode: standalone)').matches) ? '예' : '아니요 (Safari 탭)';
+  $('count').textContent = notes.length + '개';
+  $('first').textContent = notes.length ? new Date(notes[0].at).toLocaleString('ko-KR') : '없음';
+  $('days').textContent = notes.length ? Math.floor((Date.now() - notes[0].at) / 864e5) + '일' : '-';
+  $('list').replaceChildren(...notes.map(n => {
+    const li = document.createElement('li');
+    li.textContent = new Date(n.at).toLocaleDateString('ko-KR') + ' · ' + n.text;
+    return li;
+  }));
+}
+
+$('add').onclick = () => {
+  const text = $('note').value.trim();
+  if (!text) return;
+  localStorage.setItem(KEY, JSON.stringify([...load(), { at: Date.now(), text }]));
+  $('note').value = '';
+  render();
+};
+
+$('send').onclick = async () => {
+  const name = 'charting-test-' + new Date().toISOString().slice(0, 10) + '.json';
+  const file = new File([JSON.stringify(load(), null, 2)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      $('msg').textContent = '공유 창을 열었습니다.';
+    } else {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+      a.click();
+      $('msg').textContent = '이 브라우저는 공유 창이 없어 파일로 내려받았습니다.';
+    }
+  } catch (e) { $('msg').textContent = '전송 취소 또는 실패: ' + e.message; }
+};
+
+$('file').onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(data)) throw new Error('목록 형식이 아님');
+    $('msg').textContent = '받기 성공: ' + data.length + '개 항목 (' + e.target.files[0].name + ')';
+  } catch (err) { $('msg').textContent = '받기 실패: ' + err.message; }
+};
+
+(async () => {
+  const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : null;
+  $('persist').textContent = ok === null ? '지원 안 함' : ok ? '예' : '아니요';
+})();
+render();
+</script>
+</body>
+</html>
