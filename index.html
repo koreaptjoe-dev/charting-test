@@ -38,6 +38,10 @@
 <input type="file" id="file" accept=".json,application/json">
 <p id="msg"></p>
 
+<h2>4. 동기화 시험 (같은 와이파이)</h2>
+<button id="sync">Mac과 동기화</button>
+<p id="syncmsg" style="font-size:14px;min-height:20px"></p>
+
 <script>
 const KEY = 'charting-test-notes';
 const $ = id => document.getElementById(id);
@@ -85,6 +89,23 @@ $('file').onchange = async e => {
     if (!Array.isArray(data)) throw new Error('목록 형식이 아님');
     $('msg').textContent = '받기 성공: ' + data.length + '개 항목 (' + e.target.files[0].name + ')';
   } catch (err) { $('msg').textContent = '받기 실패: ' + err.message; }
+};
+
+$('sync').onclick = async () => {
+  $('syncmsg').textContent = '연결 중…';
+  try {
+    const res = await fetch('https://MacBook-Air.local:8443/sync', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(load()), signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const r = await res.json();
+    $('syncmsg').style.color = '#0F6E56';
+    $('syncmsg').textContent = '동기화 성공: ' + r.received + '개 보냄, ' + r.fromMac.length + '개 받음 ("' + r.fromMac[0].text + '")';
+  } catch (e) {
+    $('syncmsg').style.color = '#A32D2D';
+    $('syncmsg').textContent = '동기화 실패: ' + e.name + ' · ' + e.message;
+  }
 };
 
 (async () => {
