@@ -88,7 +88,7 @@ const findItems = (regs, key) => uniq(regs.flatMap(r => REGIONS[r][key] || []));
 const findText = (regs, find) => FIND_GROUPS.map(([key, label]) => {
   const on = findItems(regs, key).map(raw => { const v = (find || {})[key + '|' + bare(raw)]; return v ? bare(raw) + (v === 'on' ? '' : ' (' + v + ')') : ''; }).filter(Boolean);
   return on.length ? label + ': ' + on.join('; ') + '.' : ''; }).filter(Boolean);
-const isFree = n => /\((s|reps|quality|level)\)/.test(n); // typed value instead of an MMT grade
+const isFree = n => /\((s|reps|quality|level)\)|count|response/.test(n); // typed value instead of an MMT grade
 const measText = (regs, key, list, unit) => regs.map(r => { const parts = (REGIONS[r][key] || []).map(raw => { const n = bare(raw), v = (list || {})[r + '|' + n] || {};
     const s = ['R', 'L', 'V'].filter(k => v[k]).map(k => (k === 'V' ? '' : k + ' ') + v[k] + (isFree(n) ? '' : unit)).join(', '); return s ? n + ' ' + s : ''; }).filter(Boolean);
   return parts.length ? r + ': ' + parts.join('; ') + '.' : ''; }).filter(Boolean).join(' ');
@@ -116,13 +116,13 @@ const demo = () => {
     { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev(['Shoulder'], '4/10', 'Pain after golf practice.', 'Progress exercise load and repetitions.',
       'Right shoulder pain with overhead activity.', 'Short-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.', {
       txList: ['GH joint play and mobilization', 'Soft tissue release (shoulder, parascapular)', 'Scapular mobilization', 'ER strengthening with Thera-band', 'Scapular retraction rows', 'Scapular motor control training', 'Functional reaching and lifting training', 'Push-pull training', 'Overhead task training'],
-      lastRom: { 'Shoulder|Flexion': { R: '140', L: '170' }, 'Shoulder|ER at 90° abd': { R: '45', L: '80' } }, lastMmt: { 'Shoulder|ER': { R: '4-', L: '5' } },
+      lastRom: { 'Shoulder|Flexion': { R: '140', L: '170' }, 'Shoulder|ER (90° abd)': { R: '45', L: '80' } }, lastMmt: { 'Shoulder|External rotation': { R: '4-', L: '5' } },
       lastFind: { 'posture|Rounded shoulders': 'on', 'motor|Insufficient scapulohumeral rhythm during shoulder movement': 'Rt.', 'palp|Supraspinatus': 'Rt.' },
       testList: [{ name: 'Hawkins-Kennedy', side: 'R', result: 'positive' }, { name: 'Painful arc', side: 'R', result: 'positive' }],
-      lastObjective: 'Posture / observation: Rounded shoulders.\nMotor control: Insufficient scapulohumeral rhythm during shoulder movement (Rt.).\nROM (pain-free active): Shoulder: Flexion R 140, L 170; ER at 90° abd R 45, L 80.\nMMT: Shoulder: ER R 4-/5, L 5/5.\nSpecial tests: Hawkins-Kennedy (R) positive; Painful arc (R) positive.' }) },
+      lastObjective: 'Posture / observation: Rounded shoulders.\nMotor control: Insufficient scapulohumeral rhythm during shoulder movement (Rt.).\nROM (pain-free active): Shoulder: Flexion R 140, L 170; ER (90° abd) R 45, L 80.\nMMT: Shoulder: External rotation R 4-/5, L 5/5.\nSpecial tests: Hawkins-Kennedy (R) positive; Painful arc (R) positive.' }) },
     { pin: '9000002', name: 'Demo Patient B', checkIn: at(1.5), visitNo: 5, prev: prev(['Knee'], '5-6/10', 'Pain going down stairs.', 'Continue current treatment plan.',
       'Left anterior knee pain with stairs and squatting.', 'Short-term (2-4 weeks): stairs without pain.\nLong-term (6-8 weeks): return to running.', {
-      lastRom: { 'Knee|Flexion': { R: '140', L: '125' } }, lastObjective: 'ROM (pain-free active): Knee: Flexion R 140, L 125.\nMMT: Knee: Knee extension R 5/5, L 4/5.' }) },
+      lastRom: { 'Knee|Flexion': { R: '140', L: '125' } }, lastObjective: 'ROM (pain-free active): Knee: Flexion R 140, L 125.\nMMT: Knee: Knee extension (quadriceps) R 5/5, L 4/5.' }) },
     { pin: '9000003', name: 'Demo Patient C', checkIn: at(4), visitNo: 6, prev: prev(['Lumbar'], '3/10', 'Better with daily activities.', 'Add balance and proprioception training.',
       'Low back pain with prolonged sitting.', 'Short-term (2-4 weeks): sit 1 hour without pain.\nLong-term (6-8 weeks): return to gym.', {}) },
   ], drafts: {}, lastSync: null };
@@ -231,7 +231,7 @@ function entryView(p) {
     const lastTxt = ['R', 'L', 'V'].filter(k => last[k]).map(k => (k === 'V' ? '' : k + ' ') + last[k]).join(', ');
     const ctl = side => key === 'mmt' && !isFree(n)
       ? h('select', { ariaLabel: n + ' ' + side, onchange: e => set(side, e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === (cur[side] || '') }, g || '–')))
-      : h('input', { type: 'text', inputMode: /level|quality/.test(n) ? 'text' : 'decimal', value: cur[side] || '', ariaLabel: n + ' ' + side, oninput: e => set(side, e.target.value.trim()) });
+      : h('input', { type: 'text', inputMode: /level|quality|response/.test(n) ? 'text' : 'decimal', value: cur[side] || '', ariaLabel: n + ' ' + side, oninput: e => set(side, e.target.value.trim()) });
     return h('div', { className: 'trow' }, h('span', {}, n, lastTxt && h('small', {}, 'Last: ' + lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
   })]);
   const rows = testRows(p, d);

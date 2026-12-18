@@ -14,18 +14,6 @@ const FIND_GROUPS = [ // key in REGIONS[r], label written to the chart
 
 const REGIONS = {
   Cervical: {
-    rom: ['Flexion', 'Extension', '*Rotation', '*Side flexion'],
-    mmt: ['Deep neck flexors', '*Upper trapezius', '*Middle/lower trapezius'],
-    tests: [
-      ['Radiculopathy', "Spurling's", 'Nerve root · arm symptoms reproduced', true],
-      ['Radiculopathy', 'Cervical distraction', 'Nerve root · arm symptoms relieved', true, false],
-      ['Radiculopathy', 'ULTT A (median)', 'Median nerve / C5-C7 roots · neural tension', true],
-      ['Radiculopathy', 'Cervical rotation < 60°', 'Part of the radiculopathy cluster', false],
-      ['Motor control', 'Craniocervical flexion test', 'Deep neck flexors · control/endurance', true, false],
-      ['Headache', 'Flexion-rotation test', 'C1-C2 · cervicogenic headache', false],
-      ['Instability / safety', 'Sharp-Purser', 'Transverse ligament · atlantoaxial instability', false, false],
-      ['Thoracic outlet', 'Roos (EAST)', 'Thoracic outlet · symptoms within 3 min', false],
-    ],
     posture: ['Forward head posture', 'Straight neck (decreased cervical lordosis)', 'Reversed cervical curve', 'Increased upper thoracic kyphosis', 'Rounded shoulders', '*Elevated scapula', '*Head tilt', "Dowager's hump"],
     motor: ['Insufficient deep cervical flexor activity', 'Increased superficial neck and shoulder muscle tone', 'Protective muscle guarding of the cervical muscles', 'Reduced cervicothoracic movement coordination', 'Decreased upper cervical mobility with surrounding muscle tightness'],
     length: ['*Upper trapezius', '*Levator scapulae', 'Suboccipitals', '*Scalenes', '*SCM', '*Pectoralis minor'],
@@ -34,20 +22,6 @@ const REGIONS = {
     agg: ['Desk / computer work', 'Phone use', 'Driving (turning head)', 'Sleeping position', 'Looking up'],
   },
   Shoulder: {
-    rom: ['*Flexion', '*Abduction', '*ER at 90° abd', '*IR at 90° abd', '*Hand behind back (level)'],
-    mmt: ['*ER', '*Abduction (scaption)', '*IR', '*Serratus anterior', '*Lower trapezius'],
-    tests: [
-      ['Impingement / RC pain', 'Painful arc', 'Subacromial tissues · pain 60–120° (AC joint: 170–180°)', true],
-      ['Impingement / RC pain', 'Hawkins-Kennedy', 'Supraspinatus · RC-related pain (provocation)', true],
-      ['Impingement / RC pain', 'Resisted ER', 'Infraspinatus · pain/weakness on resisted ER', true],
-      ['Rotator cuff tear', 'Drop arm', 'Supraspinatus · full-thickness tear', true],
-      ['Rotator cuff tear', 'ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear', true],
-      ['Rotator cuff tear', 'Belly press', 'Subscapularis · tear', true],
-      ['Instability', 'Apprehension + Relocation', 'Anterior capsule and labrum · anterior instability', false],
-      ['Instability', 'Sulcus sign', 'Inferior GH stability · inferior laxity (MDI if + with Feagin)', false],
-      ['Biceps', "Speed's", 'Biceps long head · biceps tendinopathy', false],
-      ['AC joint', 'Cross-body adduction', 'AC joint · AC joint pathology', false],
-    ],
     posture: ['Rounded shoulders', 'Forward head posture', '*Winged scapula', '*Elevated scapula', '*Protracted shoulder', '*Abducted and upwardly rotated scapula', 'Increased thoracic kyphosis', '*Muscle atrophy (supra/infraspinous fossa)'],
     motor: ['*Insufficient scapulohumeral rhythm during shoulder movement', '*Hyperactive shoulder elevators during flexion and abduction', '*Insufficient rotator cuff activation', '*Insufficient serratus anterior activity during arm elevation', '*Reduced scapular upward rotation', '*Insufficient scapular stabilizer activation'],
     length: ['*Pectoralis minor', '*Posterior capsule / posterior cuff', '*Upper trapezius', '*Latissimus dorsi', '*Levator scapulae', '*Pectoralis major'],
@@ -95,22 +69,6 @@ const REGIONS = {
     agg: ['Gripping', 'Typing / phone use', 'Weight bearing on the hand', 'Twisting (door, jar)', 'Lifting'],
   },
   Lumbar: {
-    rom: ['Flexion (finger-to-floor, cm)', 'Extension', '*Side flexion', '*Rotation', '*SLR (degrees)'],
-    mmt: ['Trunk flexors', 'Trunk extensors', '*Hip abduction', '*Hip extension', 'Prone plank (s)', '*Side plank (s)'],
-    tests: [
-      ['Neural tension', 'SLR', 'Sciatic nerve / L4-S1 roots · leg symptoms 30–70°', true],
-      ['Neural tension', 'Crossed SLR', 'Nerve root · disc herniation (specific)', false],
-      ['Neural tension', 'Slump', 'Neural tissue · symptoms reproduced, eased by neck extension', true],
-      ['Neural tension', 'Femoral nerve stretch (prone knee bend)', 'Femoral nerve / L2-L4 roots', false],
-      ['Neurological', 'Myotomes L2-S1', 'Motor deficit by level', true],
-      ['Neurological', 'Dermatomes L2-S1', 'Sensory deficit by level', true],
-      ['Neurological', 'Reflexes (patellar, Achilles)', 'L4 / S1 reflex change', false],
-      ['Instability', 'Prone instability test', 'Lumbar segmental instability', false, false],
-      ['SIJ provocation', 'Thigh thrust', 'SIJ · posterior pain reproduced', false],
-      ['SIJ provocation', 'Distraction / compression', 'SIJ · pain reproduced', false, false],
-      ['SIJ provocation', 'FABER', 'SIJ / hip · location of pain', false],
-      ['SIJ provocation', "Gaenslen's", 'SIJ · pain reproduced', false],
-    ],
     posture: ['Decreased lumbar lordosis', 'Increased lumbar lordosis', 'Swayback posture', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Pelvic height discrepancy (higher side)', '*Lateral shift', 'Increased thoracic kyphosis', 'Scoliosis', '*Paravertebral fullness'],
     motor: ['Insufficient transversus abdominis activity', 'Insufficient multifidus activity', 'Insufficient deep trunk stabilizer activity', 'Increased lumbar paraspinal and QL tension during forward bending', '*Poor gluteus maximus activation in hip extension', 'Reduced lumbopelvic movement coordination', 'Protective muscle guarding of the lumbar muscles'],
     length: ['*Hamstrings', '*Hip flexors (iliopsoas)', '*Rectus femoris', '*Quadratus lumborum', '*Piriformis', 'Lumbar paraspinals'],
@@ -120,21 +78,6 @@ const REGIONS = {
     agg: ['Prolonged sitting', 'Prolonged standing', 'Bending forward', 'Lifting', 'Rising from sitting', 'Rolling over in bed', 'Walking long distance'],
   },
   Hip: {
-    rom: ['*Flexion', '*IR at 90° flexion', '*ER at 90° flexion', '*Abduction', '*Extension'],
-    mmt: ['*Hip abduction', '*Hip extension', '*Hip flexion', '*Hip ER', '*Hip IR'],
-    tests: [
-      ['Intra-articular / FAI', 'FADIR', 'Anterior hip joint · FAI / labrum (sensitive, rule-out)', true],
-      ['Intra-articular / FAI', 'FABER (Patrick)', 'Hip joint / SIJ · location of pain and range', true],
-      ['Intra-articular / FAI', 'Scour (quadrant)', 'Hip joint surfaces · pain or crepitus', false],
-      ['Intra-articular / FAI', 'Log roll', 'Hip joint · intra-articular irritability', false],
-      ['Muscle length', 'Thomas', 'Iliopsoas, rectus femoris · flexor tightness', true],
-      ['Muscle length', 'Ober', 'TFL / ITB · tightness', true],
-      ['Muscle length', 'Ely', 'Rectus femoris · tightness', false],
-      ['Gluteal function', 'Trendelenburg', 'Gluteus medius · pelvic drop in single-leg stance', true],
-      ['Gluteal function', 'Single-leg stance 30 s', 'Gluteal tendinopathy · lateral hip pain', false],
-      ['Gluteal function', 'Resisted hip abduction', 'Gluteus medius/minimus · pain or weakness', false],
-      ['Deep gluteal', 'FAIR (piriformis)', 'Piriformis · sciatic nerve irritation', false],
-    ],
     posture: ['*Pelvic height discrepancy (higher side)', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Hip held in external rotation', '*Hip held in flexion', '*Gluteal atrophy', '*Leg length difference (shorter side)'],
     motor: ['*Poor gluteus maximus activation in hip extension', '*Insufficient gluteus medius control in single-leg stance', '*Femoral adduction and medial rotation during squat', '*Compensatory lumbar and pelvic rotation during hip movement', 'Insufficient deep trunk stabilizer activity'],
     length: ['*Hip flexors (iliopsoas)', '*Rectus femoris', '*Hamstrings', '*Adductors', '*TFL / ITB', '*Piriformis'],
@@ -144,24 +87,6 @@ const REGIONS = {
     agg: ['Walking', 'Stairs', 'Prolonged sitting', 'Rising from sitting', 'Lying on the affected side', 'Putting on shoes / socks', 'Running / sport', 'Squatting'],
   },
   Knee: {
-    rom: ['*Flexion', '*Extension (lag / hyperextension)'],
-    mmt: ['*Knee extension', '*Knee flexion', '*Hip abduction', '*Hip extension', '*Single-leg squat (quality)'],
-    tests: [
-      ['Ligament', 'Lachman', 'ACL · anterior laxity, soft end-feel', true],
-      ['Ligament', 'Anterior drawer', 'ACL · anterior tibial translation', false],
-      ['Ligament', 'Posterior drawer', 'PCL · posterior tibial translation', false],
-      ['Ligament', 'Valgus stress (0° / 30°)', 'MCL · medial laxity or pain', true],
-      ['Ligament', 'Varus stress (0° / 30°)', 'LCL · lateral laxity or pain', false],
-      ['Meniscus', 'McMurray', 'Meniscus · click or joint-line pain', true],
-      ['Meniscus', 'Thessaly (20°)', 'Meniscus · joint-line pain or catching', false],
-      ['Meniscus', 'Joint line tenderness', 'Meniscus · medial or lateral joint line', true],
-      ['Patellofemoral', 'Pain with squatting', 'Patellofemoral joint · anterior knee pain', true],
-      ['Patellofemoral', 'Patellar tilt / glide', 'Lateral retinaculum · patellar mobility', false],
-      ['Patellofemoral', 'Patellar apprehension', 'Patellar stability · lateral instability', false],
-      ['Patellofemoral', "Clarke's (patellar grind)", 'Patellofemoral joint · retropatellar pain', false],
-      ['Effusion', 'Stroke (sweep) test', 'Joint effusion · grade 0 to 3+', true],
-      ['ITB / tendon', "Noble's compression", 'ITB · lateral knee pain at 30° flexion', false],
-    ],
     posture: ['Genu varum', 'Genu valgum', 'Genu recurvatum', '*Swelling / effusion', '*Quadriceps atrophy', '*VMO atrophy', '*Decreased medial longitudinal arch', '*Patella alta / lateral tilt'],
     motor: ['*Decreased terminal knee extension control', '*Hypoactive vastus medialis with tensioned vastus lateralis and TFL', '*Lateral patellar tracking', '*Dynamic knee valgus during squat or step-down', '*Insufficient hip abductor control in single-leg tasks', '*Decreased eccentric hamstring control'],
     length: ['*Quadriceps', '*Hamstrings', '*ITB / TFL', '*Gastrocnemius-soleus', '*Hip flexors (iliopsoas)'],
@@ -171,21 +96,6 @@ const REGIONS = {
     agg: ['Stairs (up)', 'Stairs (down)', 'Squatting', 'Prolonged sitting with knees bent', 'Rising from sitting', 'Running', 'Jumping', 'Kneeling', 'Walking long distance'],
   },
   'Ankle/Foot': {
-    rom: ['*Weight-bearing lunge (knee-to-wall, cm)', '*Dorsiflexion', '*Plantarflexion', '*Inversion', '*Eversion', '*Great toe extension'],
-    mmt: ['*Single-leg heel raise (reps)', '*Dorsiflexion', '*Inversion (tibialis posterior)', '*Eversion (peroneals)', '*Great toe flexion'],
-    tests: [
-      ['Lateral ligament', 'Anterior drawer (ankle)', 'ATFL · anterior talar translation', true],
-      ['Lateral ligament', 'Talar tilt', 'CFL (and ATFL) · inversion laxity', true],
-      ['Syndesmosis', 'Squeeze test', 'Distal tibiofibular syndesmosis · high ankle sprain', true],
-      ['Syndesmosis', 'External rotation stress (Kleiger)', 'Syndesmosis / deltoid ligament', false],
-      ['Achilles', 'Thompson', 'Achilles tendon · rupture', false],
-      ['Achilles', 'Achilles palpation / arc sign', 'Achilles tendon · mid-portion tendinopathy', false],
-      ['Plantar fascia', 'Windlass test', 'Plantar fascia · heel pain with toe extension', false],
-      ['Foot posture', 'Navicular drop', 'Medial longitudinal arch · excessive pronation', false],
-      ['Balance', 'Single-leg balance (eyes closed)', 'Postural control · ankle instability', true],
-      ['Nerve', "Tinel's (tarsal tunnel)", 'Tibial nerve · tarsal tunnel', false],
-      ['Fracture screen (acute only)', 'Ottawa ankle rules', 'Acute trauma · need for X-ray', false],
-    ],
     posture: ['*Decreased medial longitudinal arch', 'Flat foot', '*Swelling', '*Pitting edema', '*Rearfoot valgus', '*Rearfoot varus', '*Hallux valgus', '*Achilles tendon thickening', '*Calf atrophy'],
     motor: ['*Insufficient tibialis posterior activity', '*Insufficient peroneal activity', '*Excessive pronation in single-leg stance', '*Reduced single-leg balance', '*Insufficient foot intrinsic muscle activity', '*Unstable ankle with increased load on the knee'],
     length: ['*Gastrocnemius', '*Soleus', '*Plantar fascia', '*Tibialis posterior', '*Peroneals'],
@@ -493,3 +403,550 @@ const TX_REGIONS = Object.assign({ Shoulder: SHOULDER_TX }, {
   ]
  }
 });
+
+// ROM, MMT and special tests for six regions: generated from company/charting-app-planning/special-tests-by-region.json
+// (Seo Taeung, checked against Magee / Daniels, 2026-12-18; items he marked unverified are listed in the KO.md next to it).
+// Elbow and Wrist/Hand above are NOT book-checked yet.
+const BOOK = {
+ "Shoulder": {
+  "rom": [
+   "*Flexion",
+   "*Abduction",
+   "*ER (90° abd)",
+   "*IR (90° abd)",
+   "*Extension"
+  ],
+  "mmt": [
+   "*External rotation",
+   "*Internal rotation",
+   "*Abduction / scaption",
+   "*Flexion",
+   "*Scapular (serratus / lower trap)"
+  ],
+  "tests": [
+   [
+    "RC pain",
+    "Painful arc",
+    "Subacromial tissues; AC joint if 170–180° · + if: Pain during 60–120° active abduction",
+    true,
+    true
+   ],
+   [
+    "RC pain",
+    "Hawkins-Kennedy",
+    "Supraspinatus; RC-related pain (provocation) · + if: Pain with passive IR at 90° flexion",
+    true,
+    true
+   ],
+   [
+    "Rotator cuff",
+    "Resisted ER (infraspinatus test)",
+    "Infraspinatus; RC tendinopathy or tear · + if: Pain or weakness on resisted ER, elbow at side",
+    true,
+    true
+   ],
+   [
+    "Rotator cuff",
+    "Drop arm",
+    "Supraspinatus; full-thickness tear · + if: Cannot lower arm slowly from 90° abduction",
+    true,
+    true
+   ],
+   [
+    "Rotator cuff",
+    "ER lag sign",
+    "Infraspinatus, supraspinatus; full-thickness tear · + if: Cannot hold passive max ER; arm springs back",
+    true,
+    true
+   ],
+   [
+    "Rotator cuff",
+    "Belly press",
+    "Subscapularis; tear · + if: Elbow drops back or wrist flexes to press",
+    true,
+    true
+   ],
+   [
+    "Instability",
+    "Apprehension + Relocation",
+    "Anterior capsule/labrum; anterior instability · + if: Apprehension at 90° abd + ER, relieved by posterior push",
+    false,
+    true
+   ],
+   [
+    "Instability",
+    "Sulcus sign",
+    "Inferior GH stability; MDI if + with Feagin · + if: Sulcus below acromion on inferior traction",
+    false,
+    true
+   ],
+   [
+    "Biceps",
+    "Speed's",
+    "Biceps long head; biceps tendinopathy · + if: Bicipital groove pain on resisted forward flexion",
+    false,
+    true
+   ],
+   [
+    "AC joint",
+    "Cross-body adduction",
+    "AC joint pathology · + if: AC joint pain on horizontal adduction",
+    false,
+    true
+   ]
+  ]
+ },
+ "Knee": {
+  "rom": [
+   "*Flexion",
+   "*Extension",
+   "*Extension lag (active vs passive)"
+  ],
+  "mmt": [
+   "*Knee extension (quadriceps)",
+   "*Knee flexion (hamstrings)",
+   "*Hip abduction"
+  ],
+  "tests": [
+   [
+    "Effusion",
+    "Stroke (sweep) test",
+    "Joint effusion grade · + if: Fluid wave returns to medial knee after sweep",
+    true,
+    true
+   ],
+   [
+    "Ligament",
+    "Lachman",
+    "ACL; anterior tibial translation · + if: Increased translation or soft end-feel vs other side",
+    true,
+    true
+   ],
+   [
+    "Ligament",
+    "Valgus stress 0°/30°",
+    "MCL (30°); capsule/cruciates if lax at 0° · + if: Medial gapping or pain vs other side",
+    true,
+    true
+   ],
+   [
+    "Ligament",
+    "Varus stress 0°/30°",
+    "LCL (30°); posterolateral corner if lax at 0° · + if: Lateral gapping or pain vs other side",
+    true,
+    true
+   ],
+   [
+    "Ligament",
+    "Posterior sag",
+    "PCL; posterior tibial sag at 90° flexion · + if: Tibia sags back vs other side",
+    false,
+    true
+   ],
+   [
+    "Ligament",
+    "Pivot shift",
+    "ACL; anterolateral rotatory instability · + if: Clunk/subluxation reduction near 20–40° flexion",
+    false,
+    true
+   ],
+   [
+    "Meniscus",
+    "Joint line tenderness",
+    "Meniscus or joint line pathology · + if: Pain on palpation of joint line",
+    true,
+    true
+   ],
+   [
+    "Meniscus",
+    "McMurray",
+    "Meniscal tear · + if: Painful click/clunk at joint line",
+    true,
+    true
+   ],
+   [
+    "Meniscus",
+    "Thessaly (20°)",
+    "Meniscal tear; loaded rotation · + if: Joint line pain or catching with rotation",
+    false,
+    true
+   ],
+   [
+    "Patellofemoral",
+    "Squat pain",
+    "Patellofemoral pain (functional provocation) · + if: Anterior knee pain during squat",
+    false,
+    true
+   ],
+   [
+    "Patellofemoral",
+    "Patellar apprehension",
+    "Lateral patellar instability · + if: Apprehension on lateral patellar glide",
+    false,
+    true
+   ],
+   [
+    "ITB",
+    "Noble compression",
+    "Iliotibial band friction · + if: Lateral femoral condyle pain near 30° flexion",
+    false,
+    true
+   ]
+  ]
+ },
+ "Lumbar": {
+  "rom": [
+   "Flexion",
+   "Extension",
+   "*Side flexion",
+   "Repeated movement response"
+  ],
+  "mmt": [
+   "Trunk flexion",
+   "Trunk extension",
+   "*Pelvic elevation (QL)",
+   "*Hip extension",
+   "*Myotomes L2–S1 (key muscles)"
+  ],
+  "tests": [
+   [
+    "Directional preference",
+    "Repeated movements",
+    "Directional preference; symptom response · + if: Centralisation or peripheralisation of symptoms",
+    true,
+    false
+   ],
+   [
+    "Neural tension",
+    "SLR",
+    "L4–S1 nerve root; sciatic tension · + if: Leg symptoms between 30–70°; record angle",
+    true,
+    true
+   ],
+   [
+    "Neural tension",
+    "Slump",
+    "Neuromeningeal tension · + if: Symptoms reproduced, eased by neck extension",
+    true,
+    false
+   ],
+   [
+    "Neural tension",
+    "Crossed SLR",
+    "Large disc herniation · + if: Raising well leg reproduces affected-leg pain",
+    false,
+    true
+   ],
+   [
+    "Neural tension",
+    "Prone knee bend",
+    "Femoral nerve; L2–L4 root · + if: Anterior thigh pain on knee flexion, prone",
+    false,
+    true
+   ],
+   [
+    "Neuro screen",
+    "Dermatomes / reflexes / myotomes",
+    "Nerve root conduction · + if: Deficit vs other side",
+    true,
+    true
+   ],
+   [
+    "Instability",
+    "Passive lumbar extension",
+    "Lumbar structural instability · + if: Low back pain on passive lifting of both legs",
+    false,
+    false
+   ],
+   [
+    "Instability",
+    "Prone instability test",
+    "Lumbar instability; stabilisation responder · + if: Pain on PA eases when legs lifted",
+    false,
+    false
+   ],
+   [
+    "SIJ provocation",
+    "SIJ distraction",
+    "SIJ pain provocation · + if: Familiar SIJ pain",
+    false,
+    true
+   ],
+   [
+    "SIJ provocation",
+    "Thigh thrust",
+    "SIJ pain provocation · + if: Familiar SIJ pain",
+    false,
+    true
+   ],
+   [
+    "SIJ provocation",
+    "SIJ compression",
+    "SIJ pain provocation · + if: Familiar SIJ pain",
+    false,
+    true
+   ],
+   [
+    "SIJ provocation",
+    "Sacral thrust",
+    "SIJ pain provocation · + if: Familiar SIJ pain",
+    false,
+    false
+   ],
+   [
+    "SIJ provocation",
+    "Gaenslen",
+    "SIJ pain provocation · + if: Familiar SIJ pain",
+    false,
+    true
+   ]
+  ]
+ },
+ "Cervical": {
+  "rom": [
+   "Flexion",
+   "Extension",
+   "*Rotation",
+   "*Side flexion"
+  ],
+  "mmt": [
+   "Craniocervical flexion (CCFT)",
+   "Cervical flexion",
+   "Cervical extension",
+   "*Scapular (lower/middle trap)"
+  ],
+  "tests": [
+   [
+    "Radiculopathy",
+    "Spurling",
+    "Foraminal compression; nerve root · + if: Arm pain reproduced with extension + side flexion + compression",
+    true,
+    true
+   ],
+   [
+    "Radiculopathy",
+    "Distraction",
+    "Nerve root; symptom relief · + if: Arm symptoms ease with traction",
+    true,
+    false
+   ],
+   [
+    "Radiculopathy",
+    "ULTT A (median)",
+    "Median nerve / C5–C7 neural tension · + if: Symptoms reproduced, changed by neck side flexion",
+    true,
+    true
+   ],
+   [
+    "Radiculopathy",
+    "Rotation < 60°",
+    "Part of radiculopathy cluster (from ROM) · + if: Rotation to involved side < 60°",
+    true,
+    true
+   ],
+   [
+    "Motor control",
+    "CCFT",
+    "Deep neck flexor endurance · + if: Cannot hold stage (22–30 mmHg) 10 s without substitution",
+    true,
+    false
+   ],
+   [
+    "Headache",
+    "Flexion-rotation test",
+    "C1–C2 rotation; cervicogenic headache · + if: Rotation < 32° or ≥10° side difference",
+    false,
+    true
+   ],
+   [
+    "Upper cervical",
+    "Sharp-Purser",
+    "Atlantoaxial instability (transverse lig.) · + if: Clunk or symptom relief on posterior glide",
+    false,
+    false
+   ],
+   [
+    "Upper cervical",
+    "Alar ligament stress",
+    "Alar ligament integrity · + if: Excess motion with side flexion/rotation",
+    false,
+    false
+   ],
+   [
+    "Myelopathy",
+    "Hoffmann",
+    "Upper motor neuron sign · + if: Thumb/finger flexion on nail flick → refer",
+    false,
+    true
+   ],
+   [
+    "Myelopathy",
+    "Lhermitte",
+    "Spinal cord irritation · + if: Electric shock down spine on neck flexion → refer",
+    false,
+    false
+   ]
+  ]
+ },
+ "Hip": {
+  "rom": [
+   "*Flexion",
+   "*Extension",
+   "*Abduction",
+   "*IR (90° flexion)",
+   "*ER (90° flexion)"
+  ],
+  "mmt": [
+   "*Hip abduction (glut med)",
+   "*Hip extension (glut max)",
+   "*Hip flexion",
+   "*Hip ER / IR",
+   "*Hip adduction"
+  ],
+  "tests": [
+   [
+    "Intra-articular",
+    "FADIR",
+    "Anterior hip / FAI, labrum; rule-out · + if: Groin pain with flexion + adduction + IR",
+    true,
+    true
+   ],
+   [
+    "Intra-articular",
+    "FABER",
+    "Hip joint, SIJ or iliopsoas · + if: Pain or knee height asymmetry",
+    true,
+    true
+   ],
+   [
+    "Intra-articular",
+    "Scour",
+    "Hip joint surface / labrum · + if: Pain or grinding on loaded arc",
+    false,
+    true
+   ],
+   [
+    "Intra-articular",
+    "Log roll",
+    "Hip joint (intra-articular) · + if: Pain or increased ER vs other side",
+    false,
+    true
+   ],
+   [
+    "Intra-articular",
+    "Resisted SLR",
+    "Hip joint / hip flexors · + if: Groin pain on resisted SLR at 30°",
+    false,
+    true
+   ],
+   [
+    "Muscle length",
+    "Thomas",
+    "Hip flexor / rectus femoris length · + if: Thigh rises off bed or knee extends",
+    true,
+    true
+   ],
+   [
+    "Muscle length",
+    "Ober",
+    "ITB / TFL length · + if: Leg does not drop to adduction",
+    false,
+    true
+   ],
+   [
+    "Lateral hip",
+    "Trendelenburg",
+    "Hip abductor function · + if: Pelvis drops on unsupported side",
+    true,
+    true
+   ],
+   [
+    "Lateral hip",
+    "30-s single-leg stance",
+    "Gluteal tendinopathy (GTPS) · + if: Lateral hip pain within 30 s",
+    false,
+    true
+   ]
+  ]
+ },
+ "Ankle/Foot": {
+  "rom": [
+   "*Dorsiflexion (weight-bearing lunge)",
+   "*Plantarflexion",
+   "*Inversion",
+   "*Eversion"
+  ],
+  "mmt": [
+   "*Plantarflexion (single-leg heel raise, count)",
+   "*Dorsiflexion + inversion (tib. ant.)",
+   "*Inversion (tib. post.)",
+   "*Eversion (peronei)"
+  ],
+  "tests": [
+   [
+    "Lateral ligament",
+    "Anterior drawer (ankle)",
+    "ATFL · + if: Increased anterior talar translation vs other side",
+    true,
+    true
+   ],
+   [
+    "Lateral ligament",
+    "Talar tilt",
+    "CFL · + if: Increased inversion tilt vs other side",
+    true,
+    true
+   ],
+   [
+    "Balance",
+    "Single-leg balance",
+    "Postural control (CAI) · + if: Unable 20 s or more errors than other side",
+    true,
+    true
+   ],
+   [
+    "Syndesmosis",
+    "Squeeze test",
+    "Syndesmosis / fibula stress fracture · + if: Distal leg pain when calf squeezed",
+    false,
+    true
+   ],
+   [
+    "Syndesmosis",
+    "External rotation (Kleiger)",
+    "Syndesmosis / deltoid · + if: Pain on foot external rotation",
+    false,
+    true
+   ],
+   [
+    "Achilles",
+    "Thompson",
+    "Achilles tendon rupture · + if: No plantarflexion when calf squeezed → refer",
+    false,
+    true
+   ],
+   [
+    "Plantar fascia",
+    "Windlass",
+    "Plantar fascia · + if: Heel pain on passive great-toe extension",
+    false,
+    true
+   ],
+   [
+    "Nerve",
+    "Tinel (tarsal tunnel)",
+    "Posterior tibial nerve · + if: Tingling distal to tap",
+    false,
+    true
+   ],
+   [
+    "Fracture rule",
+    "Ottawa ankle rules",
+    "Need for X-ray (acute trauma only) · + if: Bony tenderness or cannot bear 4 steps → refer",
+    false,
+    true
+   ]
+  ]
+ }
+};
+Object.entries(BOOK).forEach(([r, b]) => Object.assign(REGIONS[r], b));
