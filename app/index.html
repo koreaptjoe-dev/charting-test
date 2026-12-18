@@ -210,7 +210,7 @@ function entryView(p) {
   drawTests();
   const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; save(); refresh(); } });
   const re = due(p) ? h('div', { className: 'card' },
-      h('span', { className: 'tag warn' }, 'Reassessment due today'),
+      h('span', { className: 'tag warn' }, 'Objective · reassessment due today'),
       h('label', {}, 'ROM (pain-free active, degrees) · Shoulder'), sideRows('romList', ROM_MOVES, 'lastRom', (n, s, cur, set) =>
         h('input', { type: 'number', inputMode: 'numeric', min: 0, max: 200, value: cur, ariaLabel: n + ' ' + s, oninput: e => set(e.target.value) })),
       field('rom', 'Other ROM'),
@@ -224,8 +224,9 @@ function entryView(p) {
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
     h('div', { className: 'card' }, prev),
-    h('div', { className: 'card' }, field('vas', 'VAS'), field('subjective', 'Subjective', true), h('label', {}, 'Treatment today · Shoulder'), txBox, field('tx', 'Treatment details / other', true), field('plan', 'Plan', true)),
+    h('div', { className: 'card' }, field('vas', 'VAS'), field('subjective', 'Subjective', true)),
     re,
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today · Shoulder'), txBox, field('tx', 'Treatment details / other', true), field('plan', 'Next plan', true)),
     stat,
     h('p', { className: 'note' + (left < 12 ? ' err' : '') }, left > 0 ? 'EMR deadline: ' + left + ' h left' : 'EMR deadline passed'),
     done,
