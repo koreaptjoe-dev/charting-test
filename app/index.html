@@ -32,6 +32,8 @@
   .trow button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   .pick { display: grid; gap: 6px; margin-top: 8px; } .pick button { text-align: left; }
   small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .trow b { font-weight: 500; font-size: 14px; color: var(--muted); }
+  .trow input[type=number], .trow select { font: inherit; width: 76px; padding: 7px 8px; border: 1px solid #aab2bb; border-radius: 8px; background: #fff; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
 </head>
@@ -59,6 +61,14 @@ const SHOULDER_IF = [ // only when the first assessment pointed this way
   ["Speed's", 'Biceps long head · biceps tendinopathy'],
   ['Cross-body adduction', 'AC joint · AC joint pathology'],
 ];
+// From company/charting-app-planning/reassessment-items-KO.md (shoulder). Numbers are typed, never prefilled.
+const ROM_MOVES = ['Flexion', 'Abduction', 'ER at 90° abd'];
+const MMT_MUSCLES = ['ER', 'Abduction (scaption)'];
+const GRADES = ['', '2', '2+', '3-', '3', '3+', '4-', '4', '4+', '5'];
+const sided = (list, names, unit) => names.map(n => { const v = (list || {})[n] || {};
+  const parts = ['R', 'L'].filter(s => v[s]).map(s => s + ' ' + v[s] + unit); return parts.length ? n + ' ' + parts.join(', ') : ''; }).filter(Boolean);
+const romText = d => [...sided(d.romList, ROM_MOVES, ''), (d.rom || '').trim()].filter(Boolean).join('; ');
+const mmtText = d => [...sided(d.mmtList, MMT_MUSCLES, '/5'), (d.mmt || '').trim()].filter(Boolean).join('; ');
 const TEST_NOTE = Object.fromEntries([...SHOULDER_TESTS, ...SHOULDER_IF]);
 // Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
 const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
@@ -68,6 +78,7 @@ const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
   const at = h => today.getTime() + h * 36e5;
   const prev = (vas, s, tx, plan) => ({ date: '14/12/2026', vas, subjective: s, tx, plan,
+    lastRom: { Flexion: { R: '140' }, 'ER at 90° abd': { R: '45' } }, lastMmt: { ER: { R: '4-' } },
     soap: 'Objective (baseline 02/12/2026)\nROM (pain-free active): Flexion 140, ER 45.\nMMT: ER 4-/5.\nTests: Neer positive.\n\nGoal\nShort-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.' });
   return { patients: [
     { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev('4/10', 'Pain after golf practice.', 'GH mobilization, cuff strengthening.', 'Progress loading.') },
@@ -81,7 +92,7 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
 const h = (tag, props = {}, ...kids) => {
   const el = Object.assign(document.createElement(tag), props);
-  el.append(...kids.flat().filter(k => k != null && k !== false));
+  el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   return el;
 };
 
@@ -92,7 +103,7 @@ function missing(p) {
   const d = state.drafts[p.pin] || {};
   const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : (d[k] || '').trim()));
   if (due(p) && !d.notReassessed) {
-    if (!(d.rom || '').trim()) m.push('rom');
+    if (!romText(d)) m.push('rom');
     if (testRows(p, d).some(t => !t.side || !t.result)) m.push('testsIncomplete');
     if (p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim()) m.push('planUpdate');
   }
@@ -151,6 +162,13 @@ function entryView(p) {
        h('div', { className: 'prev' }, 'VAS ' + p.prev.vas + '\nS: ' + p.prev.subjective + '\nTx: ' + p.prev.tx + '\nPlan: ' + p.prev.plan,
          p.prev.soap && h('details', {}, h('summary', {}, 'Show full SOAP'), h('div', {}, p.prev.soap)))]
     : [h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')];
+  const sideRows = (key, names, lastKey, control) => names.map(n => {
+    const last = ((p.prev || {})[lastKey] || {})[n] || {};
+    const lastTxt = ['R', 'L'].filter(s => last[s]).map(s => s + ' ' + last[s]).join(', ');
+    return h('div', { className: 'trow' }, h('span', {}, n, lastTxt && h('small', {}, 'Last: ' + lastTxt)),
+      ['R', 'L'].map(s => [h('b', {}, s), control(n, s, ((d[key] || {})[n] || {})[s] || '', v => {
+        const L = d[key] || (d[key] = {}); (L[n] || (L[n] = {}))[s] = v; save(); refresh(); })]));
+  });
   const tests = h('div');
   const drawTests = () => {
     const rows = testRows(p, d);
@@ -169,7 +187,12 @@ function entryView(p) {
   const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; save(); refresh(); } });
   const re = due(p) ? h('div', { className: 'card' },
       h('span', { className: 'tag warn' }, 'Reassessment due today'),
-      field('rom', 'ROM (pain-free active)'), field('mmt', 'MMT'), h('label', {}, 'Tests · Shoulder'), tests, field('testsOther', 'Other tests'),
+      h('label', {}, 'ROM (pain-free active, degrees) · Shoulder'), sideRows('romList', ROM_MOVES, 'lastRom', (n, s, cur, set) =>
+        h('input', { type: 'number', inputMode: 'numeric', min: 0, max: 200, value: cur, ariaLabel: n + ' ' + s, oninput: e => set(e.target.value) })),
+      field('rom', 'Other ROM'),
+      h('label', {}, 'MMT · Shoulder'), sideRows('mmtList', MMT_MUSCLES, 'lastMmt', (n, s, cur, set) =>
+        h('select', { ariaLabel: n + ' ' + s, onchange: e => set(e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === cur }, g || '–')))),
+      field('mmt', 'Other MMT'), h('label', {}, 'Tests · Shoulder'), tests, field('testsOther', 'Other tests'),
       h('label', { className: 'check' }, box, 'Not reassessed today')) : null;
   refresh();
   return [
@@ -198,7 +221,9 @@ async function sync() {
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), testList: testRows(p, state.drafts[p.pin]) })) }) });
+      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), rom: romText(state.drafts[p.pin]), mmt: mmtText(state.drafts[p.pin]),
+        lastRom: sided(state.drafts[p.pin].romList, ROM_MOVES, '').length ? state.drafts[p.pin].romList : (p.prev || {}).lastRom,
+        lastMmt: sided(state.drafts[p.pin].mmtList, MMT_MUSCLES, '').length ? state.drafts[p.pin].mmtList : (p.prev || {}).lastMmt, testList: testRows(p, state.drafts[p.pin]) })) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
     const sent = new Set(r.received);
