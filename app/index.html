@@ -34,6 +34,8 @@
   small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
   .trow b { font-weight: 500; font-size: 14px; color: var(--muted); }
   .trow input[type=number], .trow select { font: inherit; width: 76px; padding: 7px 8px; border: 1px solid #aab2bb; border-radius: 8px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; } .chips button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
+  .chips button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
 </head>
@@ -61,6 +63,18 @@ const SHOULDER_IF = [ // only when the first assessment pointed this way
   ["Speed's", 'Biceps long head · biceps tendinopathy'],
   ['Cross-body adduction', 'AC joint · AC joint pathology'],
 ];
+// Treatment names shortened from the clinic's own copy-paste template (MED-Chart-ROH-revise.xlsx, sheet "shoulder 2").
+// Deliberately left out of that template: billing codes, minutes and the rotating "purpose" sentences.
+const TX = [
+  ['Manual therapy', ['Soft tissue release (shoulder, parascapular)', 'Myofascial release (pec minor, rotator cuff, upper trapezius)', 'GH joint play and mobilization',
+    'GH inferior glide', 'Grade 1-2 distraction and gliding', 'MWM for elevation', 'Scapular mobilization', 'Thoracic spine mobilization', 'Neural mobilization', 'PROM/AAROM within pain-free range']],
+  ['Therapeutic exercise', ['Scapular motor control training', 'Scapular stabilization exercise', 'ER strengthening with Thera-band', 'Scapular retraction rows',
+    'Serratus anterior, middle and lower trapezius exercise', 'Stretching (pec minor, posterior cuff)', 'Pendulum exercise', 'Closed-chain stability exercise', 'Thoracic extension/rotation mobility']],
+  ['Therapeutic activities', ['Functional reaching and lifting training', 'Push-pull training', 'Overhead task training']],
+  ['Modalities', ['TENS', 'Hot pack', 'Cold pack']],
+];
+const txText = d => [...TX.map(([g, items]) => { const sel = items.filter(i => (d.txList || []).includes(i)); return sel.length ? g + ': ' + sel.join(', ') : ''; }),
+  (d.tx || '').trim()].filter(Boolean).join('; ');
 // From company/charting-app-planning/reassessment-items-KO.md (shoulder). Numbers are typed, never prefilled.
 const ROM_MOVES = ['Flexion', 'Abduction', 'ER at 90° abd'];
 const MMT_MUSCLES = ['ER', 'Abduction (scaption)'];
@@ -78,7 +92,7 @@ const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
   const at = h => today.getTime() + h * 36e5;
   const prev = (vas, s, tx, plan) => ({ date: '14/12/2026', vas, subjective: s, tx, plan,
-    lastRom: { Flexion: { R: '140' }, 'ER at 90° abd': { R: '45' } }, lastMmt: { ER: { R: '4-' } },
+    txList: ['GH joint play and mobilization', 'ER strengthening with Thera-band'], lastRom: { Flexion: { R: '140' }, 'ER at 90° abd': { R: '45' } }, lastMmt: { ER: { R: '4-' } },
     soap: 'Objective (baseline 02/12/2026)\nROM (pain-free active): Flexion 140, ER 45.\nMMT: ER 4-/5.\nTests: Neer positive.\n\nGoal\nShort-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.' });
   return { patients: [
     { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev('4/10', 'Pain after golf practice.', 'GH mobilization, cuff strengthening.', 'Progress loading.') },
@@ -101,7 +115,7 @@ const due = p => p.visitNo && p.visitNo % 3 === 0;
 const planOf = (p, d) => (d.plan ?? (p.prev && p.prev.plan) ?? '').trim();
 function missing(p) {
   const d = state.drafts[p.pin] || {};
-  const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : (d[k] || '').trim()));
+  const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : k === 'tx' ? txText(d) : (d[k] || '').trim()));
   if (due(p) && !d.notReassessed) {
     if (!romText(d)) m.push('rom');
     if (testRows(p, d).some(t => !t.side || !t.result)) m.push('testsIncomplete');
@@ -162,6 +176,16 @@ function entryView(p) {
        h('div', { className: 'prev' }, 'VAS ' + p.prev.vas + '\nS: ' + p.prev.subjective + '\nTx: ' + p.prev.tx + '\nPlan: ' + p.prev.plan,
          p.prev.soap && h('details', {}, h('summary', {}, 'Show full SOAP'), h('div', {}, p.prev.soap)))]
     : [h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')];
+  // Nothing is preselected: a treatment is recorded only when tapped (or copied from last visit with one deliberate tap).
+  const txBtns = {}; const txLine = h('small');
+  const syncTx = () => { Object.entries(txBtns).forEach(([i, b]) => { const on = (d.txList || []).includes(i); b.className = on ? 'on' : ''; b.ariaPressed = String(on); });
+    txLine.textContent = txText(d) ? 'Tx: ' + txText(d) : 'Nothing selected yet.'; };
+  const lastTx = (p.prev && p.prev.txList) || [];
+  const txBox = h('div', {},
+    lastTx.length ? h('button', { onclick: () => { d.txList = [...lastTx]; save(); syncTx(); refresh(); } }, 'Same as last visit') : null,
+    TX.map(([g, items]) => h('details', {}, h('summary', {}, g), h('div', { className: 'chips' }, items.map(i => txBtns[i] = h('button', { onclick: () => {
+      const L = d.txList || (d.txList = []); L.includes(i) ? L.splice(L.indexOf(i), 1) : L.push(i); save(); syncTx(); refresh(); } }, i))))),
+    txLine);
   const sideRows = (key, names, lastKey, control) => names.map(n => {
     const last = ((p.prev || {})[lastKey] || {})[n] || {};
     const lastTxt = ['R', 'L'].filter(s => last[s]).map(s => s + ' ' + last[s]).join(', ');
@@ -194,13 +218,13 @@ function entryView(p) {
         h('select', { ariaLabel: n + ' ' + s, onchange: e => set(e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === cur }, g || '–')))),
       field('mmt', 'Other MMT'), h('label', {}, 'Tests · Shoulder'), tests, field('testsOther', 'Other tests'),
       h('label', { className: 'check' }, box, 'Not reassessed today')) : null;
-  refresh();
+  syncTx(); refresh();
   return [
     h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
     h('div', { className: 'card' }, prev),
-    h('div', { className: 'card' }, field('vas', 'VAS'), field('subjective', 'Subjective', true), field('tx', 'Treatment today', true), field('plan', 'Plan', true)),
+    h('div', { className: 'card' }, field('vas', 'VAS'), field('subjective', 'Subjective', true), h('label', {}, 'Treatment today · Shoulder'), txBox, field('tx', 'Treatment details / other', true), field('plan', 'Plan', true)),
     re,
     stat,
     h('p', { className: 'note' + (left < 12 ? ' err' : '') }, left > 0 ? 'EMR deadline: ' + left + ' h left' : 'EMR deadline passed'),
@@ -221,7 +245,7 @@ async function sync() {
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), rom: romText(state.drafts[p.pin]), mmt: mmtText(state.drafts[p.pin]),
+      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), tx: txText(state.drafts[p.pin]), rom: romText(state.drafts[p.pin]), mmt: mmtText(state.drafts[p.pin]),
         lastRom: sided(state.drafts[p.pin].romList, ROM_MOVES, '').length ? state.drafts[p.pin].romList : (p.prev || {}).lastRom,
         lastMmt: sided(state.drafts[p.pin].mmtList, MMT_MUSCLES, '').length ? state.drafts[p.pin].mmtList : (p.prev || {}).lastMmt, testList: testRows(p, state.drafts[p.pin]) })) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
