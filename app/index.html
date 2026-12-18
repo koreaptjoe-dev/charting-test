@@ -88,7 +88,7 @@ const findItems = (regs, key) => uniq(regs.flatMap(r => REGIONS[r][key] || []));
 const findText = (regs, find) => FIND_GROUPS.map(([key, label]) => {
   const on = findItems(regs, key).map(raw => { const v = (find || {})[key + '|' + bare(raw)]; return v ? bare(raw) + (v === 'on' ? '' : ' (' + v + ')') : ''; }).filter(Boolean);
   return on.length ? label + ': ' + on.join('; ') + '.' : ''; }).filter(Boolean);
-const isFree = n => /\((s|reps|quality|level)\)|count|response/.test(n); // typed value instead of an MMT grade
+const isFree = n => /\((s|reps|quality|level)\)|kg|count|response/.test(n); // typed value instead of an MMT grade
 const measText = (regs, key, list, unit) => regs.map(r => { const parts = (REGIONS[r][key] || []).map(raw => { const n = bare(raw), v = (list || {})[r + '|' + n] || {};
     const s = ['R', 'L', 'V'].filter(k => v[k]).map(k => (k === 'V' ? '' : k + ' ') + v[k] + (isFree(n) ? '' : unit)).join(', '); return s ? n + ' ' + s : ''; }).filter(Boolean);
   return parts.length ? r + ': ' + parts.join('; ') + '.' : ''; }).filter(Boolean).join(' ');

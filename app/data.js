@@ -1,6 +1,7 @@
 // Tap lists for the charting app. Vocabulary only: nothing here is ever recorded unless the therapist taps it.
 // Sources: clinic template MED-Chart-ROH-revise.xlsx (EVALUATION, Subjective, Education, "<region> 2" sheets) and
-// company/charting-app-planning/special-tests-by-region-KO.md (Seo Taeung, book check). A leading '*' = needs a side (Rt./Lt./both).
+// company/charting-app-planning/special-tests-by-region-KO.md (Seo Taeung, book check). Wording review: company/charting-app-planning/app-lists-review-KO.md (applied except changes to the clinic template's own phrases, which wait for the owner).
+// A leading '*' = needs a side (Rt./Lt./both).
 // Test rows: [category, name, on-screen note (never sent to the EMR), core?, sided? (default true)].
 
 const FIND_GROUPS = [ // key in REGIONS[r], label written to the chart
@@ -24,24 +25,12 @@ const REGIONS = {
   Shoulder: {
     posture: ['Rounded shoulders', 'Forward head posture', '*Winged scapula', '*Elevated scapula', '*Protracted shoulder', '*Abducted and upwardly rotated scapula', 'Increased thoracic kyphosis', '*Muscle atrophy (supra/infraspinous fossa)'],
     motor: ['*Insufficient scapulohumeral rhythm during shoulder movement', '*Hyperactive shoulder elevators during flexion and abduction', '*Insufficient rotator cuff activation', '*Insufficient serratus anterior activity during arm elevation', '*Reduced scapular upward rotation', '*Insufficient scapular stabilizer activation'],
-    length: ['*Pectoralis minor', '*Posterior capsule / posterior cuff', '*Upper trapezius', '*Latissimus dorsi', '*Levator scapulae', '*Pectoralis major'],
+    length: ['*Pectoralis minor', '*Posterior shoulder tightness', '*Upper trapezius', '*Latissimus dorsi', '*Levator scapulae', '*Pectoralis major'],
     palp: ['*Supraspinatus', '*Infraspinatus', '*Biceps long head', '*Upper trapezius', '*Pectoralis minor', '*Deltoid', '*AC joint', '*Subscapularis'],
-    joint: ['*GH hypomobility (inferior glide)', '*GH hypomobility (posterior glide)', '*GH capsular end-feel', '*Scapulothoracic hypomobility', 'Thoracic spine hypomobility'],
+    joint: ['*GH hypomobility (inferior glide)', '*GH hypomobility (posterior glide)', '*Capsular pattern (ER > ABD > IR)', '*Scapulothoracic hypomobility', 'Thoracic spine hypomobility'],
     agg: ['Overhead activity', 'Reaching behind back', 'Lying on the affected side', 'Lifting / carrying', 'Dressing (jacket, shirt)', 'Gym / sport'],
   },
   Elbow: {
-    rom: ['*Flexion', '*Extension', '*Supination', '*Pronation'],
-    mmt: ['*Wrist extension', '*Wrist flexion', '*Grip', '*Elbow flexion', '*Elbow extension'],
-    tests: [
-      ['Lateral elbow', "Cozen's", 'Common extensor origin · lateral elbow tendinopathy', true],
-      ['Lateral elbow', "Mill's", 'Common extensor origin · pain on passive stretch', true],
-      ['Lateral elbow', 'Resisted middle finger extension (Maudsley)', 'ECRB · lateral elbow tendinopathy', false],
-      ['Medial elbow', "Golfer's elbow test", 'Common flexor origin · medial elbow tendinopathy', true],
-      ['Ligament', 'Valgus stress', 'Ulnar collateral ligament · medial laxity/pain', true],
-      ['Ligament', 'Varus stress', 'Lateral collateral ligament · lateral laxity/pain', false],
-      ['Nerve', "Tinel's at elbow", 'Ulnar nerve · cubital tunnel', false],
-      ['Nerve', 'Elbow flexion test', 'Ulnar nerve · cubital tunnel (symptoms within 60 s)', false],
-    ],
     posture: ['*Swelling', '*Increased carrying angle', '*Muscle atrophy (forearm)'],
     motor: ['*Insufficient wrist extensor eccentric control', '*Grip weakness with pain', '*Insufficient scapular and shoulder stability during gripping'],
     length: ['*Wrist extensors', '*Wrist flexors', '*Biceps', '*Triceps'],
@@ -50,17 +39,6 @@ const REGIONS = {
     agg: ['Gripping', 'Lifting', 'Typing / mouse use', 'Twisting (door, jar)', 'Racquet sport / golf'],
   },
   'Wrist/Hand': {
-    rom: ['*Wrist flexion', '*Wrist extension', '*Radial deviation', '*Ulnar deviation', '*Supination', '*Pronation'],
-    mmt: ['*Grip', '*Wrist extension', '*Wrist flexion', '*Thumb abduction'],
-    tests: [
-      ['Carpal tunnel', "Phalen's", 'Median nerve · carpal tunnel (symptoms within 60 s)', true],
-      ['Carpal tunnel', "Tinel's at wrist", 'Median nerve · carpal tunnel', true],
-      ['Carpal tunnel', 'Carpal compression', 'Median nerve · carpal tunnel (symptoms within 30 s)', false],
-      ['Tendon', "Finkelstein's", "APL/EPB · de Quervain's tenosynovitis", true],
-      ['Ligament / instability', 'Watson (scaphoid shift)', 'Scapholunate ligament · instability', false],
-      ['TFCC', 'TFCC load (ulnar grind)', 'TFCC · ulnar-side wrist pain', false],
-      ['Thumb', 'Thumb CMC grind', 'First CMC joint · osteoarthritis', false],
-    ],
     posture: ['*Swelling', '*Thenar atrophy', '*Deformity'],
     motor: ['*Grip weakness with pain', '*Reduced fine motor control', '*Insufficient wrist stability during loading'],
     length: ['*Wrist flexors', '*Wrist extensors', '*Thumb adductor / web space'],
@@ -78,17 +56,17 @@ const REGIONS = {
     agg: ['Prolonged sitting', 'Prolonged standing', 'Bending forward', 'Lifting', 'Rising from sitting', 'Rolling over in bed', 'Walking long distance'],
   },
   Hip: {
-    posture: ['*Pelvic height discrepancy (higher side)', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Hip held in external rotation', '*Hip held in flexion', '*Gluteal atrophy', '*Leg length difference (shorter side)'],
+    posture: ['*Pelvic height discrepancy (higher side)', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Hip held in external rotation', '*Hip held in flexion', '*Gluteal atrophy', '*Leg length difference (measured, shorter side)'],
     motor: ['*Poor gluteus maximus activation in hip extension', '*Insufficient gluteus medius control in single-leg stance', '*Femoral adduction and medial rotation during squat', '*Compensatory lumbar and pelvic rotation during hip movement', 'Insufficient deep trunk stabilizer activity'],
     length: ['*Hip flexors (iliopsoas)', '*Rectus femoris', '*Hamstrings', '*Adductors', '*TFL / ITB', '*Piriformis'],
     palp: ['*Greater trochanter', '*Gluteus medius', '*Piriformis', '*Iliopsoas', '*Adductor origin', '*TFL', '*Ischial tuberosity'],
-    joint: ['*Hip hypomobility (posterior glide)', '*Hip hypomobility (inferior glide)', '*Capsular end-feel in IR', '*Capsular end-feel in flexion'],
+    joint: ['*Hip hypomobility (posterior glide)', '*Hip hypomobility (inferior glide)', '*Capsular pattern (IR > flexion > abduction)'],
     gait: ['Antalgic gait', '*Trendelenburg gait', '*Decreased hip extension in terminal stance', '*Decreased stance time', '*Decreased push-off', 'Difficulty with sit-to-stand'],
     agg: ['Walking', 'Stairs', 'Prolonged sitting', 'Rising from sitting', 'Lying on the affected side', 'Putting on shoes / socks', 'Running / sport', 'Squatting'],
   },
   Knee: {
     posture: ['Genu varum', 'Genu valgum', 'Genu recurvatum', '*Swelling / effusion', '*Quadriceps atrophy', '*VMO atrophy', '*Decreased medial longitudinal arch', '*Patella alta / lateral tilt'],
-    motor: ['*Decreased terminal knee extension control', '*Hypoactive vastus medialis with tensioned vastus lateralis and TFL', '*Lateral patellar tracking', '*Dynamic knee valgus during squat or step-down', '*Insufficient hip abductor control in single-leg tasks', '*Decreased eccentric hamstring control'],
+    motor: ['*Decreased terminal knee extension control', '*Hypoactive vastus medialis with tensioned vastus lateralis and TFL', '*Lateral patellar tracking (observed)', '*Dynamic knee valgus during squat or step-down', '*Insufficient hip abductor control in single-leg tasks', '*Decreased eccentric hamstring control'],
     length: ['*Quadriceps', '*Hamstrings', '*ITB / TFL', '*Gastrocnemius-soleus', '*Hip flexors (iliopsoas)'],
     palp: ['*Medial joint line', '*Lateral joint line', '*Patellar tendon', '*Quadriceps tendon', '*Medial patellar facet', '*Lateral patellar facet', '*Pes anserinus', '*ITB (lateral femoral condyle)', '*MCL', '*Popliteal fossa'],
     joint: ['*Patellar hypomobility (medial glide)', '*Patellar hypomobility (superior/inferior glide)', '*Tibiofemoral hypomobility (flexion)', '*Tibiofemoral hypomobility (extension)', '*Proximal tibiofibular hypomobility'],
@@ -96,7 +74,7 @@ const REGIONS = {
     agg: ['Stairs (up)', 'Stairs (down)', 'Squatting', 'Prolonged sitting with knees bent', 'Rising from sitting', 'Running', 'Jumping', 'Kneeling', 'Walking long distance'],
   },
   'Ankle/Foot': {
-    posture: ['*Decreased medial longitudinal arch', 'Flat foot', '*Swelling', '*Pitting edema', '*Rearfoot valgus', '*Rearfoot varus', '*Hallux valgus', '*Achilles tendon thickening', '*Calf atrophy'],
+    posture: ['*Pes planus (decreased medial arch)', '*Swelling', '*Pitting edema', '*Rearfoot valgus', '*Rearfoot varus', '*Hallux valgus', '*Achilles tendon thickening', '*Calf atrophy'],
     motor: ['*Insufficient tibialis posterior activity', '*Insufficient peroneal activity', '*Excessive pronation in single-leg stance', '*Reduced single-leg balance', '*Insufficient foot intrinsic muscle activity', '*Unstable ankle with increased load on the knee'],
     length: ['*Gastrocnemius', '*Soleus', '*Plantar fascia', '*Tibialis posterior', '*Peroneals'],
     palp: ['*ATFL', '*CFL', '*Deltoid ligament', '*Achilles tendon (mid-portion)', '*Achilles insertion', '*Plantar fascia origin', '*Peroneal tendons', '*Tibialis posterior tendon', '*Sinus tarsi', '*Metatarsal heads'],
@@ -109,10 +87,10 @@ const REGIONS = {
 // Subjective: fixed phrases. [key, label on screen, text prefix in the chart, options, single choice?]
 const SUBJ_GROUPS = [
   ['change', 'Since last session (patient report)', '', ['Improved', 'Slightly improved', 'No change', 'Worse', 'Flared up, then settled'], true],
-  ['now', 'Current symptoms', 'Current symptoms', ['Pain at rest', 'Pain with movement', 'Stiffness', 'Morning stiffness', 'Night pain', 'Sleep disturbed by pain', 'Radiating pain', 'Numbness / tingling', 'Weakness', 'Swelling', 'Headache', 'Muscle soreness after last treatment (1-2 days)', 'No pain at present']],
+  ['now', 'Current symptoms', 'Current symptoms', ['Pain at rest', 'Pain with movement', 'Stiffness', 'Morning stiffness', 'Night pain', 'Sleep disturbed by pain', 'Radiating pain', 'Numbness / tingling', 'Weakness', 'Giving way', 'Swelling', 'Headache', 'Muscle soreness after last treatment (1-2 days)', 'No pain at present']],
   ['agg', 'Aggravated by', 'Aggravated by', []], // filled from the region's agg list
   ['ease', 'Eased by', 'Eased by', ['Rest', 'Heat', 'Ice', 'Stretching', 'Home exercise', 'Changing position', 'Medication', 'Treatment session']],
-  ['hep', 'Home exercise', 'Home exercise program', ['Done daily', 'Done 2-3 times a week', 'Not done'], true],
+  ['hep', 'Home exercise', 'Home exercise program', ['Done daily', 'Done 2-3 times a week', 'Done occasionally', 'Not done'], true],
   ['func', 'Function', 'Function', ['ADL without restriction', 'ADL still limited', 'Work without restriction', 'Work still limited', 'Returned to gym / sport', 'Sport still limited', 'Sleeping well']],
 ];
 const CHANGE_TEXT = { 'Improved': 'improvement', 'Slightly improved': 'slight improvement', 'No change': 'no change', 'Worse': 'worsening',
@@ -120,14 +98,14 @@ const CHANGE_TEXT = { 'Improved': 'improvement', 'Slightly improved': 'slight im
 
 // Assessment: the therapist's taps only. The app never infers improvement from the numbers.
 const RESPONSE = ['Tolerated treatment well', 'Pain decreased after treatment', 'ROM improved after treatment', 'Muscle tension decreased after treatment',
-  'Movement quality improved with cueing', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)', 'No adverse reaction'];
-const NEEDS = ['pain', 'ROM', 'muscle strength', 'motor control', 'flexibility', 'joint mobility', 'posture', 'functional activity', 'return to sport'];
+  'Movement quality improved with cueing', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)'];
+const NEEDS = ['persistent pain limiting function', 'ROM deficit', 'strength deficit', 'impaired motor control', 'reduced flexibility', 'joint hypomobility', 'functional limitation (ADL / work)', 'return to sport'];
 
 // Plan extras. Education phrases are shortened from the template's Education sheet.
 const EDUCATION = ['Posture education (sitting / standing)', 'HEP reviewed for correct technique', 'HEP updated', 'Self-stretching instruction', 'Self-mobilization / self-release instruction',
-  'Sleeping position education', 'Ergonomic / workstation advice', 'Activity modification advice', 'Load management for gym / sport', 'Swelling management advice'];
+  'Sleeping position education', 'Ergonomic / workstation advice', 'Activity modification advice', 'Load management for gym / sport', 'Swelling management advice', 'Pain education (pain mechanisms, pacing)'];
 const NEXT_PLAN = ['Continue current treatment plan.', 'Progress exercise load and repetitions.', 'Progress to functional and sport-specific training.', 'Add balance and proprioception training.',
-  'Focus on pain and muscle tension control.', 'Re-evaluate at the next visit.', 'Review HEP at the next visit.', 'Reduce treatment frequency.', 'Plan discharge with independent HEP.'];
+  'Focus on pain control, then progress active exercise.', 'Re-evaluate at the next visit.', 'Review HEP at the next visit.', 'Reduce treatment frequency.', 'Plan discharge with independent HEP.', 'Refer to physician if no meaningful improvement by re-evaluation.'];
 const FREQ = ['1x/week', '2x/week', '3x/week'];
 
 const SHOULDER_TX = {
@@ -404,9 +382,8 @@ const TX_REGIONS = Object.assign({ Shoulder: SHOULDER_TX }, {
  }
 });
 
-// ROM, MMT and special tests for six regions: generated from company/charting-app-planning/special-tests-by-region.json
+// ROM, MMT and special tests: generated from company/charting-app-planning/special-tests-by-region.json
 // (Seo Taeung, checked against Magee / Daniels, 2026-12-18; items he marked unverified are listed in the KO.md next to it).
-// Elbow and Wrist/Hand above are NOT book-checked yet.
 const BOOK = {
  "Shoulder": {
   "rom": [
@@ -943,6 +920,153 @@ const BOOK = {
     "Fracture rule",
     "Ottawa ankle rules",
     "Need for X-ray (acute trauma only) · + if: Bony tenderness or cannot bear 4 steps → refer",
+    false,
+    true
+   ]
+  ]
+ },
+ "Elbow": {
+  "rom": [
+   "*Flexion",
+   "*Extension",
+   "*Supination",
+   "*Pronation"
+  ],
+  "mmt": [
+   "*Pain-free grip (kg)",
+   "*Wrist extension",
+   "*Wrist flexion",
+   "*Elbow flexion",
+   "*Elbow extension",
+   "*Supination / pronation"
+  ],
+  "tests": [
+   [
+    "Lateral elbow",
+    "Cozen's",
+    "Common extensor origin; lateral elbow tendinopathy · + if: Lateral epicondyle pain on resisted wrist extension",
+    true,
+    true
+   ],
+   [
+    "Lateral elbow",
+    "Mill's",
+    "Common extensor origin; passive stretch · + if: Lateral epicondyle pain on passive wrist flexion, elbow extended",
+    false,
+    true
+   ],
+   [
+    "Lateral elbow",
+    "Maudsley (resisted middle finger ext.)",
+    "ECRB; lateral elbow tendinopathy · + if: Lateral epicondyle pain on resisted middle finger extension",
+    false,
+    true
+   ],
+   [
+    "Medial elbow",
+    "Medial epicondylalgia test",
+    "Common flexor origin; medial elbow tendinopathy · + if: Medial epicondyle pain on passive wrist extension, elbow extended",
+    false,
+    true
+   ],
+   [
+    "Ligament",
+    "Valgus stress (elbow)",
+    "UCL; medial laxity or pain · + if: Medial gapping, soft end-feel or pain vs other side",
+    false,
+    true
+   ],
+   [
+    "Ligament",
+    "Varus stress (elbow)",
+    "LCL; lateral laxity or pain · + if: Lateral gapping or pain vs other side",
+    false,
+    true
+   ],
+   [
+    "Nerve",
+    "Elbow flexion test",
+    "Ulnar nerve; cubital tunnel · + if: Ulnar-side tingling within 60 s of full elbow flexion",
+    false,
+    true
+   ],
+   [
+    "Nerve",
+    "Tinel's at elbow",
+    "Ulnar nerve; cubital tunnel · + if: Tingling in ulnar distribution on tapping",
+    false,
+    true
+   ]
+  ]
+ },
+ "Wrist/Hand": {
+  "rom": [
+   "*Wrist flexion",
+   "*Wrist extension",
+   "*Radial deviation",
+   "*Ulnar deviation",
+   "*Supination / pronation"
+  ],
+  "mmt": [
+   "*Grip (kg, dynamometer)",
+   "*Wrist extension",
+   "*Wrist flexion",
+   "*Thumb abduction"
+  ],
+  "tests": [
+   [
+    "Carpal tunnel",
+    "Phalen's",
+    "Median nerve; carpal tunnel · + if: Median tingling within 60 s of full wrist flexion",
+    true,
+    true
+   ],
+   [
+    "Carpal tunnel",
+    "Tinel's at wrist",
+    "Median nerve; carpal tunnel · + if: Median tingling on tapping carpal tunnel",
+    true,
+    true
+   ],
+   [
+    "Carpal tunnel",
+    "Carpal compression",
+    "Median nerve; carpal tunnel · + if: Median tingling within 30 s of pressure",
+    false,
+    true
+   ],
+   [
+    "Tendon",
+    "Finkelstein's",
+    "APL/EPB; de Quervain's · + if: Radial styloid pain vs other side",
+    true,
+    true
+   ],
+   [
+    "Instability",
+    "Watson (scaphoid shift)",
+    "Scapholunate ligament; instability · + if: Clunk or dorsal wrist pain on scaphoid release",
+    false,
+    true
+   ],
+   [
+    "TFCC",
+    "Supination lift",
+    "TFCC; ulnar-side wrist pain · + if: Ulnar wrist pain or difficulty lifting",
+    false,
+    true
+   ],
+   [
+    "TFCC",
+    "Ulnar fovea sign",
+    "TFCC foveal tear / UT ligament · + if: Pain on pressing ulnar fovea",
+    false,
+    true
+   ],
+   [
+    "Thumb",
+    "Thumb CMC grind",
+    "First CMC joint; osteoarthritis · + if: Pain or crepitus on axial load + rotation",
     false,
     true
    ]
