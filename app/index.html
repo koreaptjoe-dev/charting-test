@@ -157,7 +157,8 @@ async function sync() {
     const kept = state.patients.filter(p => !sent.has(p.pin));
     sent.forEach(pin => delete state.drafts[pin]);
     state.patients = [...kept, ...r.patients.filter(n => !kept.some(k => k.pin === n.pin))];
-    state.lastSync = { ok: true, text: sent.size + ' sent to Mac · ' + kept.filter(p => status(p)[0] !== 'Not started').length + ' not sent (incomplete) · ' + r.patients.length + ' loaded for next visit' };
+    const inc = kept.filter(p => status(p)[0] !== 'Not started');
+    state.lastSync = { ok: !inc.length, text: sent.size + ' sent to Mac' + (inc.length ? ' · NOT sent: ' + inc.map(p => p.name + ' (' + status(p)[0] + ')').join(', ') : '') + ' · ' + r.patients.length + ' loaded for next visit' };
   } catch (e) {
     state.lastSync = { ok: false, text: 'Sync failed. Check that the phone and Mac are on the same Wi-Fi. (' + e.name + ')' };
   }
