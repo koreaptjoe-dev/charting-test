@@ -105,7 +105,13 @@ function entryView(p) {
     return [h('label', {}, label), el];
   };
   const stat = h('p', { className: 'note' });
-  const refresh = () => { const [t, c] = status(p); stat.textContent = 'Status: ' + t; stat.className = 'note ' + (c === 'ok' ? 'good' : ''); };
+  const done = h('button', { className: 'primary', onclick: () => location.hash = '' });
+  const refresh = () => {
+    const m = missing(p);
+    stat.textContent = m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.';
+    stat.className = 'note ' + (m.length ? 'err' : 'good');
+    done.textContent = m.length ? 'Save as draft' : 'Done';
+  };
   const left = hoursLeft(p);
   const prev = p.prev
     ? [h('label', {}, 'Previous visit · ' + p.prev.date),
@@ -127,7 +133,7 @@ function entryView(p) {
     re,
     stat,
     h('p', { className: 'note' + (left < 12 ? ' err' : '') }, left > 0 ? 'EMR deadline: ' + left + ' h left' : 'EMR deadline passed'),
-    h('button', { className: 'primary', onclick: () => location.hash = '' }, 'Done'),
+    done,
   ];
 }
 
