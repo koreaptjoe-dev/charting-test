@@ -33,83 +33,98 @@
   .pick { display: grid; gap: 6px; margin-top: 8px; } .pick button { text-align: left; }
   small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
   .trow b { font-weight: 500; font-size: 14px; color: var(--muted); }
-  .trow input[type=number], .trow select { font: inherit; width: 76px; padding: 7px 8px; border: 1px solid #aab2bb; border-radius: 8px; background: #fff; }
+  .trow input[type=text], .trow select { font: inherit; width: 76px; padding: 7px 8px; border: 1px solid #aab2bb; border-radius: 8px; background: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; } .chips button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
   .chips button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  details { border-top: 1px solid var(--line); padding: 4px 0; } details summary { padding: 6px 0; margin: 0; }
+  .chips button.vas { min-width: 40px; padding: 9px 0; }
+  button:disabled { opacity: .4; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
 </head>
 <body>
 <main id="app"></main>
+<script src="data.js"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
-const KEY = 'charting-app-v1';
+const KEY = 'charting-app-v2';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const REQUIRED = ['vas', 'subjective', 'plan'];
-const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', assessment: 'Assessment', planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
-// Shoulder only for now. Wording checked against Magee ch.5 on 2026-12-18
-// (company/charting-app-planning/shoulder-tests-review-KO.md). Which tests stay on the list is the owner's call.
-const SHOULDER_TESTS = [ // [name, structure · purpose] - the notes are on-screen help only, never sent to the EMR
-  ['Painful arc', 'Subacromial tissues · pain 60–120° (AC joint: 170–180°)'],
-  ['Hawkins-Kennedy', 'Supraspinatus · RC-related pain (provocation)'],
-  ['Resisted ER', 'Infraspinatus · pain/weakness on resisted ER'],
-  ['Drop arm', 'Supraspinatus · full-thickness tear'],
-  ['ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear'],
-  ['Belly press', 'Subscapularis · tear'],
-];
-const SHOULDER_IF = [ // only when the first assessment pointed this way
-  ['Apprehension + Relocation', 'Anterior capsule and labrum · anterior instability'],
-  ['Sulcus sign', 'Inferior GH stability · inferior laxity (MDI if + with Feagin)'],
-  ["Speed's", 'Biceps long head · biceps tendinopathy'],
-  ['Cross-body adduction', 'AC joint · AC joint pathology'],
-];
-// Assessment: one tap for the therapist's judgement, plus an optional note. The app never picks it.
+const LABEL = { regions: 'Body region', vas: 'VAS', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+  planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
-const assessText = d => [d.progress ? 'Progress since last visit: ' + d.progress.toLowerCase() : '', (d.assessment || '').trim()].filter(Boolean).join('. ');
-// Treatment names shortened from the clinic's own copy-paste template (MED-Chart-ROH-revise.xlsx, sheet "shoulder 2").
-// Deliberately left out of that template: billing codes, minutes and the rotating "purpose" sentences.
-const TX = [
-  ['Manual Therapy', '97140', ['Soft tissue release (shoulder, parascapular)', 'Myofascial release (pec minor, rotator cuff, upper trapezius)', 'GH joint play and mobilization',
-    'GH inferior glide', 'Grade 1-2 distraction and gliding', 'MWM for elevation', 'Scapular mobilization', 'Thoracic spine mobilization', 'Neural mobilization', 'PROM/AAROM within pain-free range']],
-  ['Therapeutic Exercises', '97110', ['Scapular motor control training', 'Scapular stabilization exercise', 'ER strengthening with Thera-band', 'Scapular retraction rows',
-    'Serratus anterior, middle and lower trapezius exercise', 'Stretching (pec minor, posterior cuff)', 'Pendulum exercise', 'Closed-chain stability exercise', 'Thoracic extension/rotation mobility']],
-  ['Therapeutic Activities', '97530', ['Functional reaching and lifting training', 'Push-pull training', 'Overhead task training',
-    'Multi-plane reaching tasks', 'Functional lifting and carrying', 'Reaching with trunk stabilization', 'Sit-to-stand with reaching',
-    'Desk-work posture and reaching training', 'Sport-specific task training (throwing, swinging, pressing)', 'Graded return to weight training']],
-  ['Modalities', '', ['TENS', 'Hot pack', 'Cold pack']],
-];
-// Owner's rule (2026-12-18): Plan always carries 97140, 97110 and 97530, so each of those needs at least one treatment tapped.
-// Units and minutes are not written here: they must match the invoice, so they stay out until the owner sets the rule.
-const TX_MIN = 2, TX_AIM = 3; // owner: about three items per code. Fewer than TX_MIN blocks sending; TX_AIM is shown as the target.
+const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
+// Owner's rule (2026-12-18): Plan always carries 97140, 97110 and 97530, each x1 for 15 min with about three items.
+const TX_MIN = 2, TX_AIM = 3; // fewer than TX_MIN blocks sending; TX_AIM is shown as the target
 const MOD_CODE = { 'TENS': '97014', 'Hot pack': '97010', 'Cold pack': '97010' };
-const txSel = (d, items) => items.filter(i => (d.txList || []).includes(i));
-const txText = d => [...TX.map(([g, code, items]) => { const sel = txSel(d, items);
-    return sel.length ? g + (code ? ' (' + code + 'x1) for 15min' : '') + ': ' + sel.map(i => MOD_CODE[i] ? i + ' (' + MOD_CODE[i] + ')' : i).join(', ') + '.' : ''; }),
-  (d.tx || '').trim()].filter(Boolean).map((t, n) => (n + 1) + '. ' + t).join('\n');
-// From company/charting-app-planning/reassessment-items-KO.md (shoulder). Numbers are typed, never prefilled.
-const ROM_MOVES = ['Flexion', 'Abduction', 'ER at 90° abd'];
-const MMT_MUSCLES = ['ER', 'Abduction (scaption)'];
 const GRADES = ['', '2', '2+', '3-', '3', '3+', '4-', '4', '4+', '5'];
-const sided = (list, names, unit) => names.map(n => { const v = (list || {})[n] || {};
-  const parts = ['R', 'L'].filter(s => v[s]).map(s => s + ' ' + v[s] + unit); return parts.length ? n + ' ' + parts.join(', ') : ''; }).filter(Boolean);
-const romText = d => [...sided(d.romList, ROM_MOVES, ''), (d.rom || '').trim()].filter(Boolean).join('; ');
-const mmtText = d => [...sided(d.mmtList, MMT_MUSCLES, '/5'), (d.mmt || '').trim()].filter(Boolean).join('; ');
-const TEST_NOTE = Object.fromEntries([...SHOULDER_TESTS, ...SHOULDER_IF]);
+const AGG_COMMON = ['Prolonged sitting', 'Prolonged standing', 'Walking', 'Lifting', 'Exercise / gym'];
+
+const uniq = a => [...new Set(a)];
+const bare = s => s.replace(/^\*/, '');
+const lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; // keeps ADL, HEP, ROM
+const regionsOf = (p, d) => (d.regions || (p.prev && p.prev.regions) || []).filter(r => REGIONS[r]);
+const due = p => p.visitNo && p.visitNo % 3 === 0;
+const reassessing = (p, d) => (due(p) || d.reToday) && !d.notReassessed;
+
+// ---- chart text. chart() is the single source for the preview, the Ready check and what is sent to the Mac ----
+const txGroups = regs => [...TX_KINDS.map(([g, code, k]) => [g, code, uniq(regs.flatMap(r => (TX_REGIONS[r] || {})[k] || []))]), ['Modalities', '', Object.keys(MOD_CODE)]];
+const txSel = (d, items) => items.filter(i => (d.txList || []).includes(i));
+const planOf = (p, d) => (d.plan ?? (p.prev && p.prev.plan) ?? '').trim();
+function planText(p, d) {
+  const lines = txGroups(regionsOf(p, d)).map(([g, code, items]) => { const sel = txSel(d, items);
+    return sel.length ? g + (code ? ' (' + code + 'x1) for 15min' : '') + ': ' + sel.map(i => MOD_CODE[i] ? i + ' (' + MOD_CODE[i] + ')' : i).join(', ') + '.' : ''; });
+  if ((d.edu || []).length) lines.push('Education: ' + d.edu.map(lc).join(', ') + '.');
+  if ((d.tx || '').trim()) lines.push(d.tx.trim());
+  const next = [planOf(p, d), d.freq ? 'Frequency: ' + d.freq + '.' : ''].filter(Boolean).join(' ');
+  return [...lines.filter(Boolean).map((t, n) => (n + 1) + '. ' + t), next && 'Next plan: ' + next].filter(Boolean).join('\n');
+}
+function subjText(p, d) {
+  const s = d.subj || {}, regs = regionsOf(p, d).join(' and ').toLowerCase();
+  return [s.change && 'The patient reported ' + CHANGE_TEXT[s.change] + (regs ? ' in the ' + regs + ' region' : '') + ' since the last session.',
+    ...SUBJ_GROUPS.slice(1).map(([k, , pre]) => { const v = [].concat(s[k] || []); return v.length ? pre + ': ' + v.map(lc).join(', ') + '.' : ''; }),
+    (d.subjective || '').trim()].filter(Boolean).join(' ');
+}
+const findItems = (regs, key) => uniq(regs.flatMap(r => REGIONS[r][key] || []));
+const findText = (regs, find) => FIND_GROUPS.map(([key, label]) => {
+  const on = findItems(regs, key).map(raw => { const v = (find || {})[key + '|' + bare(raw)]; return v ? bare(raw) + (v === 'on' ? '' : ' (' + v + ')') : ''; }).filter(Boolean);
+  return on.length ? label + ': ' + on.join('; ') + '.' : ''; }).filter(Boolean);
+const isFree = n => /\((s|reps|quality|level)\)/.test(n); // typed value instead of an MMT grade
+const measText = (regs, key, list, unit) => regs.map(r => { const parts = (REGIONS[r][key] || []).map(raw => { const n = bare(raw), v = (list || {})[r + '|' + n] || {};
+    const s = ['R', 'L', 'V'].filter(k => v[k]).map(k => (k === 'V' ? '' : k + ' ') + v[k] + (isFree(n) ? '' : unit)).join(', '); return s ? n + ' ' + s : ''; }).filter(Boolean);
+  return parts.length ? r + ': ' + parts.join('; ') + '.' : ''; }).filter(Boolean).join(' ');
+const romText = (p, d) => [measText(regionsOf(p, d), 'rom', d.romList, ''), (d.rom || '').trim()].filter(Boolean).join(' ');
+const mmtText = (p, d) => [measText(regionsOf(p, d), 'mmt', d.mmtList, '/5'), (d.mmt || '').trim()].filter(Boolean).join(' ');
+const TEST_META = {}; Object.values(REGIONS).forEach(R => R.tests.forEach(([, name, note, , sided]) => TEST_META[name] = { note, sided: sided !== false }));
 // Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
 const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
-const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + ' (' + t.side + ') ' + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
+const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + (t.side === '-' ? ' ' : ' (' + t.side + ') ') + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
+function objectiveText(p, d) {
+  if (!reassessing(p, d)) return '';
+  const rom = romText(p, d), mmt = mmtText(p, d), tests = testsText(p, d);
+  return [...findText(regionsOf(p, d), d.find), (d.findOther || '').trim(), rom && 'ROM (pain-free active): ' + rom, mmt && 'MMT: ' + mmt, tests && 'Special tests: ' + tests + '.'].filter(Boolean).join('\n');
+}
+const assessText = d => [d.progress && 'Progress since last visit: ' + d.progress.toLowerCase() + '.',
+  (d.resp || []).length && 'Response to treatment: ' + d.resp.map(lc).join(', ') + '.',
+  (d.needs || []).length && 'Continued skilled physiotherapy is required to address: ' + d.needs.join(', ') + '.', (d.assessment || '').trim()].filter(Boolean).join(' ');
+const chart = (p, d) => ({ vas: (d.vas || '').trim(), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(d), plan: planText(p, d) });
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
   const at = h => today.getTime() + h * 36e5;
-  const prev = (vas, s, tx, plan) => ({ date: '14/12/2026', vas, subjective: s, tx, plan,
-    complaints: 'Right shoulder pain with overhead activity.', goal: 'Short-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.',
-    txList: ['GH joint play and mobilization', 'Soft tissue release (shoulder, parascapular)', 'Scapular mobilization', 'ER strengthening with Thera-band', 'Scapular retraction rows', 'Scapular motor control training', 'Functional reaching and lifting training', 'Push-pull training', 'Overhead task training'], lastRom: { Flexion: { R: '140' }, 'ER at 90° abd': { R: '45' } }, lastMmt: { ER: { R: '4-' } },
-    soap: 'Objective (baseline 02/12/2026)\nROM (pain-free active): Flexion 140, ER 45.\nMMT: ER 4-/5.\nTests: Neer positive.\n\nGoal\nShort-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.' });
+  const prev = (regions, vas, s, plan, complaints, goal, extra) => ({ date: '14/12/2026', regions, vas, subjective: s, plan, complaints, goal, tx: '', ...extra });
   return { patients: [
-    { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev('4/10', 'Pain after golf practice.', 'GH mobilization, cuff strengthening.', 'Progress loading.') },
-    { pin: '9000002', name: 'Demo Patient B', checkIn: at(1.5), visitNo: 5, prev: prev('5-6/10', 'Stiffness in the morning.', 'Soft tissue release, stretching.', 'Continue current plan.') },
-    { pin: '9000003', name: 'Demo Patient C', checkIn: at(4), visitNo: 6, prev: prev('3/10', 'Better with daily activities.', 'Core stability exercise.', 'Add single-leg work.') },
+    { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev(['Shoulder'], '4/10', 'Pain after golf practice.', 'Progress exercise load and repetitions.',
+      'Right shoulder pain with overhead activity.', 'Short-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.', {
+      txList: ['GH joint play and mobilization', 'Soft tissue release (shoulder, parascapular)', 'Scapular mobilization', 'ER strengthening with Thera-band', 'Scapular retraction rows', 'Scapular motor control training', 'Functional reaching and lifting training', 'Push-pull training', 'Overhead task training'],
+      lastRom: { 'Shoulder|Flexion': { R: '140', L: '170' }, 'Shoulder|ER at 90° abd': { R: '45', L: '80' } }, lastMmt: { 'Shoulder|ER': { R: '4-', L: '5' } },
+      lastFind: { 'posture|Rounded shoulders': 'on', 'motor|Insufficient scapulohumeral rhythm during shoulder movement': 'Rt.', 'palp|Supraspinatus': 'Rt.' },
+      testList: [{ name: 'Hawkins-Kennedy', side: 'R', result: 'positive' }, { name: 'Painful arc', side: 'R', result: 'positive' }],
+      lastObjective: 'Posture / observation: Rounded shoulders.\nMotor control: Insufficient scapulohumeral rhythm during shoulder movement (Rt.).\nROM (pain-free active): Shoulder: Flexion R 140, L 170; ER at 90° abd R 45, L 80.\nMMT: Shoulder: ER R 4-/5, L 5/5.\nSpecial tests: Hawkins-Kennedy (R) positive; Painful arc (R) positive.' }) },
+    { pin: '9000002', name: 'Demo Patient B', checkIn: at(1.5), visitNo: 5, prev: prev(['Knee'], '5-6/10', 'Pain going down stairs.', 'Continue current treatment plan.',
+      'Left anterior knee pain with stairs and squatting.', 'Short-term (2-4 weeks): stairs without pain.\nLong-term (6-8 weeks): return to running.', {
+      lastRom: { 'Knee|Flexion': { R: '140', L: '125' } }, lastObjective: 'ROM (pain-free active): Knee: Flexion R 140, L 125.\nMMT: Knee: Knee extension R 5/5, L 4/5.' }) },
+    { pin: '9000003', name: 'Demo Patient C', checkIn: at(4), visitNo: 6, prev: prev(['Lumbar'], '3/10', 'Better with daily activities.', 'Add balance and proprioception training.',
+      'Low back pain with prolonged sitting.', 'Short-term (2-4 weeks): sit 1 hour without pain.\nLong-term (6-8 weeks): return to gym.', {}) },
   ], drafts: {}, lastSync: null };
 };
 
@@ -118,28 +133,35 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
 const h = (tag, props = {}, ...kids) => {
   const el = Object.assign(document.createElement(tag), props);
-  el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
+  el.append(...kids.flat(Infinity).filter(k => k != null && k !== false && k !== ''));
   return el;
 };
+const openFolds = new Set(); // which sections are open, so a re-render after a tap does not close them
+const fold = (key, title, ...kids) => { const el = h('details', { open: openFolds.has(key), ontoggle: () => el.open ? openFolds.add(key) : openFolds.delete(key) }, h('summary', {}, title), ...kids); return el; };
+const redraw = () => { save(); render(true); };
+// state(item) -> '' (off) | true | text shown after the label
+const chips = (items, stateOf, tap, cls) => h('div', { className: 'chips' }, items.map(i => { const s = stateOf(i);
+  return h('button', { className: (s ? 'on ' : '') + (cls || ''), ariaPressed: String(!!s), onclick: () => { tap(i); redraw(); } }, bare(i) + (s && s !== true ? ' · ' + s : '')); }));
+const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
 
-const due = p => p.visitNo && p.visitNo % 3 === 0;
-// Plan is prefilled from the previous visit; on a reassessment day it must be edited or marked reviewed.
-const planOf = (p, d) => (d.plan ?? (p.prev && p.prev.plan) ?? '').trim();
 function missing(p) {
-  const d = state.drafts[p.pin] || {};
-  const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : (d[k] || '').trim()));
-  TX.forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
+  const d = state.drafts[p.pin] || {}, c = chart(p, d), regs = regionsOf(p, d), m = [];
+  if (!regs.length) m.push('regions');
+  if (!c.vas) m.push('vas');
+  if (!c.subjective) m.push('subjective');
+  txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
+  if (!planOf(p, d)) m.push('plan');
   if (!d.progress) m.push('assessment');
-  if (due(p) && !d.notReassessed) {
-    if (!romText(d)) m.push('rom');
+  if (reassessing(p, d)) {
+    if (!romText(p, d)) m.push('rom');
     if (testRows(p, d).some(t => !t.side || !t.result)) m.push('testsIncomplete');
-    if (p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim()) m.push('planUpdate');
+    if (due(p) && p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim()) m.push('planUpdate');
   }
   return m;
 }
 function status(p) {
   const d = state.drafts[p.pin];
-  if (!d || !Object.values(d).some(v => v)) return ['Not started', ''];
+  if (!d || !Object.values(d).some(v => v && (typeof v !== 'object' || Object.keys(v).length))) return ['Not started', ''];
   const m = missing(p);
   return m.length ? [LABEL[m[0]] + ' missing', 'warn'] : ['Ready', 'ok'];
 }
@@ -157,7 +179,7 @@ function listView() {
     h('div', { className: 'card' }, state.patients.map(p => {
       const [text, cls] = status(p);
       return h('div', { className: 'row', onclick: () => location.hash = '#/p/' + p.pin },
-        h('span', {}, time(p) + '  ' + p.name), h('span', { className: 'tag ' + cls }, text));
+        h('span', {}, time(p) + '  ' + p.name, h('small', {}, regionsOf(p, state.drafts[p.pin] || {}).join(', '))), h('span', { className: 'tag ' + cls }, text));
     })),
     h('button', { onclick: addPatient }, 'Add patient'),
     h('button', { className: 'primary', onclick: sync }, 'Sync with Mac'),
@@ -168,91 +190,114 @@ function listView() {
 
 function entryView(p) {
   const d = state.drafts[p.pin] || (state.drafts[p.pin] = {});
-  const field = (key, label, multi) => {
-    const el = h(multi ? 'textarea' : 'input', { value: key === 'plan' ? planOf(p, d) : d[key] || '', autocapitalize: 'sentences',
-      oninput: () => { d[key] = el.value; save(); refresh(); } });
-    if (!multi) el.type = 'text';
-    if (key === 'plan' && due(p) && p.prev && p.prev.plan) return [h('label', {}, label), el,
-      h('button', { onclick: () => { el.value = d.plan = p.prev.plan.trim() + ' (reviewed, no change)'; save(); refresh(); } }, 'Plan reviewed, no change')];
-    return [h('label', {}, label), el];
-  };
-  const stat = h('p', { className: 'note' });
+  const P = p.prev || {}, regs = regionsOf(p, d), re = reassessing(p, d);
+  const stat = h('p', { className: 'note' }), preview = h('div', { className: 'prev' });
   const done = h('button', { className: 'primary', onclick: () => location.hash = '' });
   const refresh = () => {
-    const m = missing(p);
+    const m = missing(p), c = chart(p, d);
     stat.textContent = m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.';
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
+    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan]]
+      .map(([k, v]) => k + '\n' + (v || '–')).join('\n\n');
   };
-  const left = hoursLeft(p);
-  const prev = p.prev
-    ? [h('label', {}, 'Previous visit · ' + p.prev.date),
-       h('div', { className: 'prev' }, 'VAS ' + p.prev.vas + '\nS: ' + p.prev.subjective + '\nTx: ' + p.prev.tx + '\nPlan: ' + p.prev.plan,
-         p.prev.soap && h('details', {}, h('summary', {}, 'Show full SOAP'), h('div', {}, p.prev.soap)))]
-    : [h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')];
-  // Nothing is preselected: a treatment is recorded only when tapped (or copied from last visit with one deliberate tap).
-  const txBtns = {}; const txSum = {}; const txLine = h('small', { style: 'white-space: pre-wrap' });
-  const syncTx = () => { Object.entries(txBtns).forEach(([i, b]) => { const on = (d.txList || []).includes(i); b.className = on ? 'on' : ''; b.ariaPressed = String(on); });
-    TX.forEach(([g, code, items]) => txSum[g].textContent = g + (code ? ' (' + code + ') · ' + txSel(d, items).length + ' of ' + TX_AIM : ' · optional'));
-    txLine.textContent = txText(d) || 'Nothing selected yet.'; };
-  const lastTx = (p.prev && p.prev.txList) || [];
-  const txBox = h('div', {},
-    lastTx.length ? h('button', { onclick: () => { d.txList = [...lastTx]; save(); syncTx(); refresh(); } }, 'Same as last visit') : null,
-    TX.map(([g, code, items]) => h('details', {}, txSum[g] = h('summary', {}), h('div', { className: 'chips' }, items.map(i => txBtns[i] = h('button', { onclick: () => {
-      const L = d.txList || (d.txList = []); L.includes(i) ? L.splice(L.indexOf(i), 1) : L.push(i); save(); syncTx(); refresh(); } }, i))))),
-    txLine);
-  const sideRows = (key, names, lastKey, control) => names.map(n => {
-    const last = ((p.prev || {})[lastKey] || {})[n] || {};
-    const lastTxt = ['R', 'L'].filter(s => last[s]).map(s => s + ' ' + last[s]).join(', ');
-    return h('div', { className: 'trow' }, h('span', {}, n, lastTxt && h('small', {}, 'Last: ' + lastTxt)),
-      ['R', 'L'].map(s => [h('b', {}, s), control(n, s, ((d[key] || {})[n] || {})[s] || '', v => {
-        const L = d[key] || (d[key] = {}); (L[n] || (L[n] = {}))[s] = v; save(); refresh(); })]));
-  });
-  const tests = h('div');
-  const drawTests = () => {
-    const rows = testRows(p, d);
-    const commit = () => { d.testList = rows; save(); drawTests(); refresh(); };
-    const opt = (t, key, val, text) => h('button', { className: t[key] === val ? 'on' : '', ariaPressed: String(t[key] === val), onclick: () => { t[key] = val; commit(); } }, text);
-    tests.replaceChildren(
-      ...rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, TEST_NOTE[t.name] || '')),
-        opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
-        h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
-      h('details', {}, h('summary', {}, 'Add shoulder test'), [['', SHOULDER_TESTS], ['Only if relevant (instability, biceps, AC joint)', SHOULDER_IF]].flatMap(([title, list]) => [title && h('label', {}, title), h('div', { className: 'pick' },
-        list.map(([name, note]) => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name, h('small', {}, note))))])));
-    tests.querySelector('details').open = tests.dataset.open === '1';
-    tests.querySelector('details').ontoggle = e => tests.dataset.open = e.target.open ? '1' : '';
+  // Typing never re-renders (it would drop the keyboard); taps do.
+  const field = (key, label, multi, value) => {
+    const el = h(multi ? 'textarea' : 'input', { value: value ?? d[key] ?? '', autocapitalize: 'sentences', oninput: () => { d[key] = el.value; save(); refresh(); } });
+    if (!multi) el.type = 'text';
+    return [h('label', {}, label), el];
   };
-  drawTests();
-  const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; save(); refresh(); } });
-  const re = due(p) ? h('div', { className: 'card' },
-      h('span', { className: 'tag warn' }, 'Objective · reassessment due today'),
-      h('label', {}, 'ROM (pain-free active, degrees) · Shoulder'), sideRows('romList', ROM_MOVES, 'lastRom', (n, s, cur, set) =>
-        h('input', { type: 'number', inputMode: 'numeric', min: 0, max: 200, value: cur, ariaLabel: n + ' ' + s, oninput: e => set(e.target.value) })),
-      field('rom', 'Other ROM'),
-      h('label', {}, 'MMT · Shoulder'), sideRows('mmtList', MMT_MUSCLES, 'lastMmt', (n, s, cur, set) =>
-        h('select', { ariaLabel: n + ' ' + s, onchange: e => set(e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === cur }, g || '–')))),
-      field('mmt', 'Other MMT'), h('label', {}, 'Tests · Shoulder'), tests, field('testsOther', 'Other tests'),
-      h('label', { className: 'check' }, box, 'Not reassessed today')) : null;
-  const P = p.prev || {};
-  const prBtns = PROGRESS.map(v => h('button', { onclick: () => { d.progress = d.progress === v ? '' : v; save(); syncPr(); refresh(); } }, v));
-  const syncPr = () => prBtns.forEach(b => { const on = d.progress === b.textContent; b.className = on ? 'on' : ''; b.ariaPressed = String(on); });
-  syncPr(); syncTx(); refresh();
+  const multi = (obj, key, items, cls) => chips(items, i => (obj[key] || []).includes(i), i => flip(obj[key] || (obj[key] = []), i), cls);
+  const single = (obj, key, items) => chips(items, i => obj[key] === i, i => obj[key] = obj[key] === i ? '' : i);
+  const count = n => n ? ' · ' + n : '';
+
+  // --- VAS: tap one number, or two for a range. The text box stays editable for 4.5 and the like. ---
+  const vasTap = n => { const m = (d.vas || '').match(/^(\d+)\/10$/); d.vas = m && +m[1] !== n ? Math.min(m[1], n) + '-' + Math.max(m[1], n) + '/10' : n + '/10'; };
+  const vasOn = n => { const m = (d.vas || '').match(/^(\d+)(?:-(\d+))?\/10$/); return !!m && (+m[1] === n || +m[2] === n); };
+
+  // --- Subjective ---
+  const s = d.subj || (d.subj = {});
+  const subjBox = SUBJ_GROUPS.map(([k, label, , items, one]) => { const list = k === 'agg' ? uniq([...regs.flatMap(r => REGIONS[r].agg || []), ...AGG_COMMON]) : items;
+    return fold('s' + k, label + (one ? (s[k] ? ' · ' + s[k] : '') : count((s[k] || []).length)), one ? single(s, k, list) : multi(s, k, list)); });
+
+  // --- Objective ---
+  const f = d.find || (d.find = {});
+  const findBox = FIND_GROUPS.map(([key, label]) => { const items = findItems(regs, key); if (!items.length) return null;
+    return fold('f' + key, label + count(items.filter(i => f[key + '|' + bare(i)]).length), chips(items, i => { const v = f[key + '|' + bare(i)]; return v === 'on' ? true : v || ''; },
+      i => { const k = key + '|' + bare(i), order = i[0] === '*' ? [undefined, 'Rt.', 'Lt.', 'both'] : [undefined, 'on']; const nx = order[(order.indexOf(f[k]) + 1) % order.length]; nx ? f[k] = nx : delete f[k]; })); });
+  const measRows = (key, listKey, lastKey) => regs.map(r => [regs.length > 1 && h('label', {}, r), (REGIONS[r][key] || []).map(raw => {
+    const n = bare(raw), id = r + '|' + n, last = (P[lastKey] || {})[id] || {}, cur = (d[listKey] || {})[id] || {};
+    const set = (side, v) => { const L = d[listKey] || (d[listKey] = {}); (L[id] || (L[id] = {}))[side] = v; save(); refresh(); };
+    const lastTxt = ['R', 'L', 'V'].filter(k => last[k]).map(k => (k === 'V' ? '' : k + ' ') + last[k]).join(', ');
+    const ctl = side => key === 'mmt' && !isFree(n)
+      ? h('select', { ariaLabel: n + ' ' + side, onchange: e => set(side, e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === (cur[side] || '') }, g || '–')))
+      : h('input', { type: 'text', inputMode: /level|quality/.test(n) ? 'text' : 'decimal', value: cur[side] || '', ariaLabel: n + ' ' + side, oninput: e => set(side, e.target.value.trim()) });
+    return h('div', { className: 'trow' }, h('span', {}, n, lastTxt && h('small', {}, 'Last: ' + lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
+  })]);
+  const rows = testRows(p, d);
+  const commit = () => { d.testList = rows; redraw(); };
+  const opt = (t, key, val, text) => h('button', { className: t[key] === val ? 'on' : '', ariaPressed: String(t[key] === val), onclick: () => { t[key] = val; commit(); } }, text);
+  const testBox = [
+    rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, (TEST_META[t.name] || {}).note || '')),
+      t.side !== '-' && [opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'side', 'B', 'Both')], opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
+      h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
+    regs.map(r => fold('t' + r, 'Add ' + r.toLowerCase() + ' test', uniq(REGIONS[r].tests.map(t => t[0])).map(cat => [h('label', {}, cat), h('div', { className: 'pick' },
+      REGIONS[r].tests.filter(t => t[0] === cat).map(([, name, note, core]) => h('button', { disabled: rows.some(x => x.name === name), onclick: () => { rows.push({ name, side: TEST_META[name].sided ? '' : '-', result: '' }); commit(); } },
+        name, h('small', {}, note + (core ? '' : ' · only if relevant')))))]))),
+  ];
+  const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; redraw(); } });
+  const lastObj = h('div', { className: 'prev' }, P.lastObjective || 'No measurements on this phone.');
+  const objective = !regs.length ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective'), h('p', { className: 'note' }, 'Pick a body region first.'))
+    : re ? h('div', { className: 'card' },
+      h('span', { className: 'tag warn' }, due(p) ? 'Objective · reassessment due today' : 'Objective · reassessing today'),
+      P.lastObjective && fold('lastobj', 'Last reassessment', lastObj),
+      P.lastFind && h('button', { onclick: () => { d.find = { ...P.lastFind }; redraw(); } }, 'Start from last findings, then change'),
+      h('label', {}, 'Findings · tap what you saw today'), findBox, field('findOther', 'Other findings'),
+      h('label', {}, 'ROM and measures (pain-free active)'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
+      h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt'), field('mmt', 'Other MMT'),
+      h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'),
+      due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
+    : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
+      p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
+      h('button', { onclick: () => { d.reToday = true; d.notReassessed = false; redraw(); } }, 'Reassess today'));
+
+  // --- Plan ---
+  const groups = txGroups(regs), lastTx = P.txList || [];
+  const txBox = [
+    lastTx.length ? h('button', { onclick: () => { d.txList = [...lastTx]; redraw(); } }, 'Same treatment as last visit') : null,
+    groups.map(([g, code, items]) => fold('x' + g, g + (code ? ' (' + code + ') · ' + txSel(d, items).length + ' of ' + TX_AIM : ' · optional'), multi(d, 'txList', items))),
+  ];
+  const plan = planOf(p, d);
+  const planEl = h('textarea', { value: plan, autocapitalize: 'sentences', oninput: () => { d.plan = planEl.value; save(); refresh(); } });
+  const nextBox = chips(NEXT_PLAN, i => plan.includes(i), i => d.plan = plan.includes(i) ? plan.replace(i, '').replace(/\s+/g, ' ').trim() : (plan + ' ' + i).trim());
+
+  refresh();
   return [
     h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
-    h('div', { className: 'card' }, prev),
+    h('div', { className: 'card' }, h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); })),
+    h('div', { className: 'card' }, p.prev
+      ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
+      : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
     P.complaints && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Complaints · carried over'), h('div', { className: 'prev' }, P.complaints)),
-    h('div', { className: 'card' }, field('vas', 'VAS Scale'), field('subjective', 'Subjective', true)),
-    re || h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'),
-      h('div', { className: 'prev' }, [...sided(P.lastRom, ROM_MOVES, '').map(t => 'ROM: ' + t), ...sided(P.lastMmt, MMT_MUSCLES, '/5').map(t => 'MMT: ' + t)].join('\n') || 'No measurements on this phone.'),
-      p.visitNo ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, 'Progress since last visit'), h('div', { className: 'chips' }, prBtns),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), chips([...Array(11).keys()].map(String), i => vasOn(+i), i => vasTap(+i), 'vas'),
+      field('vas', 'VAS (tap two numbers for a range, or type)')),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
+    objective,
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, 'Progress since last visit (your judgement)'), single(d, 'progress', PROGRESS),
+      fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE)),
+      fold('aneed', 'Still needs skilled physiotherapy for' + count((d.needs || []).length), multi(d, 'needs', NEEDS)),
       field('assessment', 'Assessment note (optional)', true)),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today · Shoulder'), txBox, field('tx', 'Treatment details / other', true), field('plan', 'Next plan', true)),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today' + (regs.length ? ' · ' + regs.join(', ') : '')), txBox,
+      fold('edu', 'Education / HEP' + count((d.edu || []).length), multi(d, 'edu', EDUCATION)), field('tx', 'Treatment details / other', true),
+      h('label', {}, 'Next plan'), nextBox, planEl,
+      due(p) && P.plan ? h('button', { onclick: () => { d.plan = P.plan.trim() + ' (reviewed, no change)'; redraw(); } }, 'Plan reviewed, no change') : null,
+      h('label', {}, 'Frequency (optional)'), single(d, 'freq', FREQ)),
     P.goal && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, P.goal)),
+    h('div', { className: 'card' }, fold('preview', 'Chart preview · text that goes to the EMR', preview)),
     stat,
-    h('p', { className: 'note' + (left < 12 ? ' err' : '') }, left > 0 ? 'EMR deadline: ' + left + ' h left' : 'EMR deadline passed'),
+    h('p', { className: 'note' + (hoursLeft(p) < 12 ? ' err' : '') }, hoursLeft(p) > 0 ? 'EMR deadline: ' + hoursLeft(p) + ' h left' : 'EMR deadline passed'),
     done,
   ];
 }
@@ -270,9 +315,12 @@ async function sync() {
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), tx: txText(state.drafts[p.pin]), assessment: assessText(state.drafts[p.pin]), complaints: (p.prev || {}).complaints, goal: (p.prev || {}).goal, rom: romText(state.drafts[p.pin]), mmt: mmtText(state.drafts[p.pin]),
-        lastRom: sided(state.drafts[p.pin].romList, ROM_MOVES, '').length ? state.drafts[p.pin].romList : (p.prev || {}).lastRom,
-        lastMmt: sided(state.drafts[p.pin].mmtList, MMT_MUSCLES, '').length ? state.drafts[p.pin].mmtList : (p.prev || {}).lastMmt, testList: testRows(p, state.drafts[p.pin]) })) }) });
+      body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
+        return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), ...c, nextPlan: planOf(p, d),
+          complaints: P.complaints, goal: P.goal, txList: d.txList || [],
+          // measurements and findings carry forward from the last reassessment, not from a day they were not taken
+          lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
+          lastFind: re ? d.find : P.lastFind, testList: re ? testRows(p, d) : P.testList }; }) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
     const sent = new Set(r.received);
@@ -287,11 +335,11 @@ async function sync() {
   save(); render();
 }
 
-function render() {
-  const m = location.hash.match(/^#\/p\/(\d+)$/);
+function render(keep) {
+  const m = location.hash.match(/^#\/p\/(\d+)$/), y = scrollY;
   const p = m && state.patients.find(x => x.pin === m[1]);
   document.getElementById('app').replaceChildren(...(p ? entryView(p) : listView()).flat().filter(Boolean));
-  scrollTo(0, 0);
+  scrollTo(0, keep === true ? y : 0);
 }
 addEventListener('hashchange', render);
 render();

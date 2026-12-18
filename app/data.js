@@ -1,0 +1,495 @@
+// Tap lists for the charting app. Vocabulary only: nothing here is ever recorded unless the therapist taps it.
+// Sources: clinic template MED-Chart-ROH-revise.xlsx (EVALUATION, Subjective, Education, "<region> 2" sheets) and
+// company/charting-app-planning/special-tests-by-region-KO.md (Seo Taeung, book check). A leading '*' = needs a side (Rt./Lt./both).
+// Test rows: [category, name, on-screen note (never sent to the EMR), core?, sided? (default true)].
+
+const FIND_GROUPS = [ // key in REGIONS[r], label written to the chart
+  ['posture', 'Posture / observation'],
+  ['motor', 'Motor control'],
+  ['length', 'Decreased muscle length'],
+  ['palp', 'Tenderness on palpation'],
+  ['joint', 'Joint mobility'],
+  ['gait', 'Gait / function'],
+];
+
+const REGIONS = {
+  Cervical: {
+    rom: ['Flexion', 'Extension', '*Rotation', '*Side flexion'],
+    mmt: ['Deep neck flexors', '*Upper trapezius', '*Middle/lower trapezius'],
+    tests: [
+      ['Radiculopathy', "Spurling's", 'Nerve root · arm symptoms reproduced', true],
+      ['Radiculopathy', 'Cervical distraction', 'Nerve root · arm symptoms relieved', true, false],
+      ['Radiculopathy', 'ULTT A (median)', 'Median nerve / C5-C7 roots · neural tension', true],
+      ['Radiculopathy', 'Cervical rotation < 60°', 'Part of the radiculopathy cluster', false],
+      ['Motor control', 'Craniocervical flexion test', 'Deep neck flexors · control/endurance', true, false],
+      ['Headache', 'Flexion-rotation test', 'C1-C2 · cervicogenic headache', false],
+      ['Instability / safety', 'Sharp-Purser', 'Transverse ligament · atlantoaxial instability', false, false],
+      ['Thoracic outlet', 'Roos (EAST)', 'Thoracic outlet · symptoms within 3 min', false],
+    ],
+    posture: ['Forward head posture', 'Straight neck (decreased cervical lordosis)', 'Reversed cervical curve', 'Increased upper thoracic kyphosis', 'Rounded shoulders', '*Elevated scapula', '*Head tilt', "Dowager's hump"],
+    motor: ['Insufficient deep cervical flexor activity', 'Increased superficial neck and shoulder muscle tone', 'Protective muscle guarding of the cervical muscles', 'Reduced cervicothoracic movement coordination', 'Decreased upper cervical mobility with surrounding muscle tightness'],
+    length: ['*Upper trapezius', '*Levator scapulae', 'Suboccipitals', '*Scalenes', '*SCM', '*Pectoralis minor'],
+    palp: ['*Upper trapezius', '*Levator scapulae', 'Suboccipitals', '*Cervical paraspinals', '*Scalenes', '*Rhomboids', '*SCM'],
+    joint: ['Hypomobile upper cervical (C0-C2)', 'Hypomobile mid cervical (C3-C5)', 'Hypomobile lower cervical (C5-C7)', 'Hypomobile cervicothoracic junction', 'Hypomobile upper thoracic (T1-T4)'],
+    agg: ['Desk / computer work', 'Phone use', 'Driving (turning head)', 'Sleeping position', 'Looking up'],
+  },
+  Shoulder: {
+    rom: ['*Flexion', '*Abduction', '*ER at 90° abd', '*IR at 90° abd', '*Hand behind back (level)'],
+    mmt: ['*ER', '*Abduction (scaption)', '*IR', '*Serratus anterior', '*Lower trapezius'],
+    tests: [
+      ['Impingement / RC pain', 'Painful arc', 'Subacromial tissues · pain 60–120° (AC joint: 170–180°)', true],
+      ['Impingement / RC pain', 'Hawkins-Kennedy', 'Supraspinatus · RC-related pain (provocation)', true],
+      ['Impingement / RC pain', 'Resisted ER', 'Infraspinatus · pain/weakness on resisted ER', true],
+      ['Rotator cuff tear', 'Drop arm', 'Supraspinatus · full-thickness tear', true],
+      ['Rotator cuff tear', 'ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear', true],
+      ['Rotator cuff tear', 'Belly press', 'Subscapularis · tear', true],
+      ['Instability', 'Apprehension + Relocation', 'Anterior capsule and labrum · anterior instability', false],
+      ['Instability', 'Sulcus sign', 'Inferior GH stability · inferior laxity (MDI if + with Feagin)', false],
+      ['Biceps', "Speed's", 'Biceps long head · biceps tendinopathy', false],
+      ['AC joint', 'Cross-body adduction', 'AC joint · AC joint pathology', false],
+    ],
+    posture: ['Rounded shoulders', 'Forward head posture', '*Winged scapula', '*Elevated scapula', '*Protracted shoulder', '*Abducted and upwardly rotated scapula', 'Increased thoracic kyphosis', '*Muscle atrophy (supra/infraspinous fossa)'],
+    motor: ['*Insufficient scapulohumeral rhythm during shoulder movement', '*Hyperactive shoulder elevators during flexion and abduction', '*Insufficient rotator cuff activation', '*Insufficient serratus anterior activity during arm elevation', '*Reduced scapular upward rotation', '*Insufficient scapular stabilizer activation'],
+    length: ['*Pectoralis minor', '*Posterior capsule / posterior cuff', '*Upper trapezius', '*Latissimus dorsi', '*Levator scapulae', '*Pectoralis major'],
+    palp: ['*Supraspinatus', '*Infraspinatus', '*Biceps long head', '*Upper trapezius', '*Pectoralis minor', '*Deltoid', '*AC joint', '*Subscapularis'],
+    joint: ['*GH hypomobility (inferior glide)', '*GH hypomobility (posterior glide)', '*GH capsular end-feel', '*Scapulothoracic hypomobility', 'Thoracic spine hypomobility'],
+    agg: ['Overhead activity', 'Reaching behind back', 'Lying on the affected side', 'Lifting / carrying', 'Dressing (jacket, shirt)', 'Gym / sport'],
+  },
+  Elbow: {
+    rom: ['*Flexion', '*Extension', '*Supination', '*Pronation'],
+    mmt: ['*Wrist extension', '*Wrist flexion', '*Grip', '*Elbow flexion', '*Elbow extension'],
+    tests: [
+      ['Lateral elbow', "Cozen's", 'Common extensor origin · lateral elbow tendinopathy', true],
+      ['Lateral elbow', "Mill's", 'Common extensor origin · pain on passive stretch', true],
+      ['Lateral elbow', 'Resisted middle finger extension (Maudsley)', 'ECRB · lateral elbow tendinopathy', false],
+      ['Medial elbow', "Golfer's elbow test", 'Common flexor origin · medial elbow tendinopathy', true],
+      ['Ligament', 'Valgus stress', 'Ulnar collateral ligament · medial laxity/pain', true],
+      ['Ligament', 'Varus stress', 'Lateral collateral ligament · lateral laxity/pain', false],
+      ['Nerve', "Tinel's at elbow", 'Ulnar nerve · cubital tunnel', false],
+      ['Nerve', 'Elbow flexion test', 'Ulnar nerve · cubital tunnel (symptoms within 60 s)', false],
+    ],
+    posture: ['*Swelling', '*Increased carrying angle', '*Muscle atrophy (forearm)'],
+    motor: ['*Insufficient wrist extensor eccentric control', '*Grip weakness with pain', '*Insufficient scapular and shoulder stability during gripping'],
+    length: ['*Wrist extensors', '*Wrist flexors', '*Biceps', '*Triceps'],
+    palp: ['*Lateral epicondyle', '*Medial epicondyle', '*Common extensor origin', '*Common flexor origin', '*Radial head', '*Olecranon'],
+    joint: ['*Humeroulnar hypomobility', '*Radiohumeral hypomobility', '*Proximal radioulnar hypomobility'],
+    agg: ['Gripping', 'Lifting', 'Typing / mouse use', 'Twisting (door, jar)', 'Racquet sport / golf'],
+  },
+  'Wrist/Hand': {
+    rom: ['*Wrist flexion', '*Wrist extension', '*Radial deviation', '*Ulnar deviation', '*Supination', '*Pronation'],
+    mmt: ['*Grip', '*Wrist extension', '*Wrist flexion', '*Thumb abduction'],
+    tests: [
+      ['Carpal tunnel', "Phalen's", 'Median nerve · carpal tunnel (symptoms within 60 s)', true],
+      ['Carpal tunnel', "Tinel's at wrist", 'Median nerve · carpal tunnel', true],
+      ['Carpal tunnel', 'Carpal compression', 'Median nerve · carpal tunnel (symptoms within 30 s)', false],
+      ['Tendon', "Finkelstein's", "APL/EPB · de Quervain's tenosynovitis", true],
+      ['Ligament / instability', 'Watson (scaphoid shift)', 'Scapholunate ligament · instability', false],
+      ['TFCC', 'TFCC load (ulnar grind)', 'TFCC · ulnar-side wrist pain', false],
+      ['Thumb', 'Thumb CMC grind', 'First CMC joint · osteoarthritis', false],
+    ],
+    posture: ['*Swelling', '*Thenar atrophy', '*Deformity'],
+    motor: ['*Grip weakness with pain', '*Reduced fine motor control', '*Insufficient wrist stability during loading'],
+    length: ['*Wrist flexors', '*Wrist extensors', '*Thumb adductor / web space'],
+    palp: ['*Radial styloid', '*Anatomical snuffbox', '*TFCC / ulnar fovea', '*Carpal tunnel', '*First CMC joint', '*Dorsal wrist'],
+    joint: ['*Radiocarpal hypomobility', '*Distal radioulnar hypomobility', '*Midcarpal hypomobility'],
+    agg: ['Gripping', 'Typing / phone use', 'Weight bearing on the hand', 'Twisting (door, jar)', 'Lifting'],
+  },
+  Lumbar: {
+    rom: ['Flexion (finger-to-floor, cm)', 'Extension', '*Side flexion', '*Rotation', '*SLR (degrees)'],
+    mmt: ['Trunk flexors', 'Trunk extensors', '*Hip abduction', '*Hip extension', 'Prone plank (s)', '*Side plank (s)'],
+    tests: [
+      ['Neural tension', 'SLR', 'Sciatic nerve / L4-S1 roots · leg symptoms 30–70°', true],
+      ['Neural tension', 'Crossed SLR', 'Nerve root · disc herniation (specific)', false],
+      ['Neural tension', 'Slump', 'Neural tissue · symptoms reproduced, eased by neck extension', true],
+      ['Neural tension', 'Femoral nerve stretch (prone knee bend)', 'Femoral nerve / L2-L4 roots', false],
+      ['Neurological', 'Myotomes L2-S1', 'Motor deficit by level', true],
+      ['Neurological', 'Dermatomes L2-S1', 'Sensory deficit by level', true],
+      ['Neurological', 'Reflexes (patellar, Achilles)', 'L4 / S1 reflex change', false],
+      ['Instability', 'Prone instability test', 'Lumbar segmental instability', false, false],
+      ['SIJ provocation', 'Thigh thrust', 'SIJ · posterior pain reproduced', false],
+      ['SIJ provocation', 'Distraction / compression', 'SIJ · pain reproduced', false, false],
+      ['SIJ provocation', 'FABER', 'SIJ / hip · location of pain', false],
+      ['SIJ provocation', "Gaenslen's", 'SIJ · pain reproduced', false],
+    ],
+    posture: ['Decreased lumbar lordosis', 'Increased lumbar lordosis', 'Swayback posture', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Pelvic height discrepancy (higher side)', '*Lateral shift', 'Increased thoracic kyphosis', 'Scoliosis', '*Paravertebral fullness'],
+    motor: ['Insufficient transversus abdominis activity', 'Insufficient multifidus activity', 'Insufficient deep trunk stabilizer activity', 'Increased lumbar paraspinal and QL tension during forward bending', '*Poor gluteus maximus activation in hip extension', 'Reduced lumbopelvic movement coordination', 'Protective muscle guarding of the lumbar muscles'],
+    length: ['*Hamstrings', '*Hip flexors (iliopsoas)', '*Rectus femoris', '*Quadratus lumborum', '*Piriformis', 'Lumbar paraspinals'],
+    palp: ['*Lumbar paraspinals', '*Quadratus lumborum', '*Gluteus medius', '*Piriformis', '*SIJ', 'L4-L5 segment', 'L5-S1 segment'],
+    joint: ['Hypomobile upper lumbar (L1-L3)', 'Hypomobile lower lumbar (L3-L5)', 'Hypomobile thoracolumbar junction', '*SIJ hypomobility', 'Pain on PA pressure (lower lumbar)'],
+    gait: ['Antalgic gait', 'Slightly forward-flexed posture at the hips', 'Difficulty with sit-to-stand', 'Limited forward bending due to muscle tension'],
+    agg: ['Prolonged sitting', 'Prolonged standing', 'Bending forward', 'Lifting', 'Rising from sitting', 'Rolling over in bed', 'Walking long distance'],
+  },
+  Hip: {
+    rom: ['*Flexion', '*IR at 90° flexion', '*ER at 90° flexion', '*Abduction', '*Extension'],
+    mmt: ['*Hip abduction', '*Hip extension', '*Hip flexion', '*Hip ER', '*Hip IR'],
+    tests: [
+      ['Intra-articular / FAI', 'FADIR', 'Anterior hip joint · FAI / labrum (sensitive, rule-out)', true],
+      ['Intra-articular / FAI', 'FABER (Patrick)', 'Hip joint / SIJ · location of pain and range', true],
+      ['Intra-articular / FAI', 'Scour (quadrant)', 'Hip joint surfaces · pain or crepitus', false],
+      ['Intra-articular / FAI', 'Log roll', 'Hip joint · intra-articular irritability', false],
+      ['Muscle length', 'Thomas', 'Iliopsoas, rectus femoris · flexor tightness', true],
+      ['Muscle length', 'Ober', 'TFL / ITB · tightness', true],
+      ['Muscle length', 'Ely', 'Rectus femoris · tightness', false],
+      ['Gluteal function', 'Trendelenburg', 'Gluteus medius · pelvic drop in single-leg stance', true],
+      ['Gluteal function', 'Single-leg stance 30 s', 'Gluteal tendinopathy · lateral hip pain', false],
+      ['Gluteal function', 'Resisted hip abduction', 'Gluteus medius/minimus · pain or weakness', false],
+      ['Deep gluteal', 'FAIR (piriformis)', 'Piriformis · sciatic nerve irritation', false],
+    ],
+    posture: ['*Pelvic height discrepancy (higher side)', 'Anterior pelvic tilt', 'Posterior pelvic tilt', '*Hip held in external rotation', '*Hip held in flexion', '*Gluteal atrophy', '*Leg length difference (shorter side)'],
+    motor: ['*Poor gluteus maximus activation in hip extension', '*Insufficient gluteus medius control in single-leg stance', '*Femoral adduction and medial rotation during squat', '*Compensatory lumbar and pelvic rotation during hip movement', 'Insufficient deep trunk stabilizer activity'],
+    length: ['*Hip flexors (iliopsoas)', '*Rectus femoris', '*Hamstrings', '*Adductors', '*TFL / ITB', '*Piriformis'],
+    palp: ['*Greater trochanter', '*Gluteus medius', '*Piriformis', '*Iliopsoas', '*Adductor origin', '*TFL', '*Ischial tuberosity'],
+    joint: ['*Hip hypomobility (posterior glide)', '*Hip hypomobility (inferior glide)', '*Capsular end-feel in IR', '*Capsular end-feel in flexion'],
+    gait: ['Antalgic gait', '*Trendelenburg gait', '*Decreased hip extension in terminal stance', '*Decreased stance time', '*Decreased push-off', 'Difficulty with sit-to-stand'],
+    agg: ['Walking', 'Stairs', 'Prolonged sitting', 'Rising from sitting', 'Lying on the affected side', 'Putting on shoes / socks', 'Running / sport', 'Squatting'],
+  },
+  Knee: {
+    rom: ['*Flexion', '*Extension (lag / hyperextension)'],
+    mmt: ['*Knee extension', '*Knee flexion', '*Hip abduction', '*Hip extension', '*Single-leg squat (quality)'],
+    tests: [
+      ['Ligament', 'Lachman', 'ACL · anterior laxity, soft end-feel', true],
+      ['Ligament', 'Anterior drawer', 'ACL · anterior tibial translation', false],
+      ['Ligament', 'Posterior drawer', 'PCL · posterior tibial translation', false],
+      ['Ligament', 'Valgus stress (0° / 30°)', 'MCL · medial laxity or pain', true],
+      ['Ligament', 'Varus stress (0° / 30°)', 'LCL · lateral laxity or pain', false],
+      ['Meniscus', 'McMurray', 'Meniscus · click or joint-line pain', true],
+      ['Meniscus', 'Thessaly (20°)', 'Meniscus · joint-line pain or catching', false],
+      ['Meniscus', 'Joint line tenderness', 'Meniscus · medial or lateral joint line', true],
+      ['Patellofemoral', 'Pain with squatting', 'Patellofemoral joint · anterior knee pain', true],
+      ['Patellofemoral', 'Patellar tilt / glide', 'Lateral retinaculum · patellar mobility', false],
+      ['Patellofemoral', 'Patellar apprehension', 'Patellar stability · lateral instability', false],
+      ['Patellofemoral', "Clarke's (patellar grind)", 'Patellofemoral joint · retropatellar pain', false],
+      ['Effusion', 'Stroke (sweep) test', 'Joint effusion · grade 0 to 3+', true],
+      ['ITB / tendon', "Noble's compression", 'ITB · lateral knee pain at 30° flexion', false],
+    ],
+    posture: ['Genu varum', 'Genu valgum', 'Genu recurvatum', '*Swelling / effusion', '*Quadriceps atrophy', '*VMO atrophy', '*Decreased medial longitudinal arch', '*Patella alta / lateral tilt'],
+    motor: ['*Decreased terminal knee extension control', '*Hypoactive vastus medialis with tensioned vastus lateralis and TFL', '*Lateral patellar tracking', '*Dynamic knee valgus during squat or step-down', '*Insufficient hip abductor control in single-leg tasks', '*Decreased eccentric hamstring control'],
+    length: ['*Quadriceps', '*Hamstrings', '*ITB / TFL', '*Gastrocnemius-soleus', '*Hip flexors (iliopsoas)'],
+    palp: ['*Medial joint line', '*Lateral joint line', '*Patellar tendon', '*Quadriceps tendon', '*Medial patellar facet', '*Lateral patellar facet', '*Pes anserinus', '*ITB (lateral femoral condyle)', '*MCL', '*Popliteal fossa'],
+    joint: ['*Patellar hypomobility (medial glide)', '*Patellar hypomobility (superior/inferior glide)', '*Tibiofemoral hypomobility (flexion)', '*Tibiofemoral hypomobility (extension)', '*Proximal tibiofibular hypomobility'],
+    gait: ['Antalgic gait', '*Decreased knee flexion in swing phase', '*Decreased stance time', '*Decreased heel strike at initial contact', 'Difficulty with stair negotiation', 'Difficulty with squatting'],
+    agg: ['Stairs (up)', 'Stairs (down)', 'Squatting', 'Prolonged sitting with knees bent', 'Rising from sitting', 'Running', 'Jumping', 'Kneeling', 'Walking long distance'],
+  },
+  'Ankle/Foot': {
+    rom: ['*Weight-bearing lunge (knee-to-wall, cm)', '*Dorsiflexion', '*Plantarflexion', '*Inversion', '*Eversion', '*Great toe extension'],
+    mmt: ['*Single-leg heel raise (reps)', '*Dorsiflexion', '*Inversion (tibialis posterior)', '*Eversion (peroneals)', '*Great toe flexion'],
+    tests: [
+      ['Lateral ligament', 'Anterior drawer (ankle)', 'ATFL · anterior talar translation', true],
+      ['Lateral ligament', 'Talar tilt', 'CFL (and ATFL) · inversion laxity', true],
+      ['Syndesmosis', 'Squeeze test', 'Distal tibiofibular syndesmosis · high ankle sprain', true],
+      ['Syndesmosis', 'External rotation stress (Kleiger)', 'Syndesmosis / deltoid ligament', false],
+      ['Achilles', 'Thompson', 'Achilles tendon · rupture', false],
+      ['Achilles', 'Achilles palpation / arc sign', 'Achilles tendon · mid-portion tendinopathy', false],
+      ['Plantar fascia', 'Windlass test', 'Plantar fascia · heel pain with toe extension', false],
+      ['Foot posture', 'Navicular drop', 'Medial longitudinal arch · excessive pronation', false],
+      ['Balance', 'Single-leg balance (eyes closed)', 'Postural control · ankle instability', true],
+      ['Nerve', "Tinel's (tarsal tunnel)", 'Tibial nerve · tarsal tunnel', false],
+      ['Fracture screen (acute only)', 'Ottawa ankle rules', 'Acute trauma · need for X-ray', false],
+    ],
+    posture: ['*Decreased medial longitudinal arch', 'Flat foot', '*Swelling', '*Pitting edema', '*Rearfoot valgus', '*Rearfoot varus', '*Hallux valgus', '*Achilles tendon thickening', '*Calf atrophy'],
+    motor: ['*Insufficient tibialis posterior activity', '*Insufficient peroneal activity', '*Excessive pronation in single-leg stance', '*Reduced single-leg balance', '*Insufficient foot intrinsic muscle activity', '*Unstable ankle with increased load on the knee'],
+    length: ['*Gastrocnemius', '*Soleus', '*Plantar fascia', '*Tibialis posterior', '*Peroneals'],
+    palp: ['*ATFL', '*CFL', '*Deltoid ligament', '*Achilles tendon (mid-portion)', '*Achilles insertion', '*Plantar fascia origin', '*Peroneal tendons', '*Tibialis posterior tendon', '*Sinus tarsi', '*Metatarsal heads'],
+    joint: ['*Talocrural hypomobility (posterior talar glide)', '*Subtalar hypomobility', '*Midfoot hypomobility', '*First MTP hypomobility', '*Distal tibiofibular hypomobility'],
+    gait: ['Antalgic gait', '*Decreased push-off', '*Decreased heel strike at initial contact', '*Decreased stance time', '*Early heel rise', '*Poor ankle motion during gait'],
+    agg: ['Walking', 'Prolonged standing', 'Stairs', 'Running', 'Jumping', 'First steps in the morning', 'Uneven ground', 'Wearing certain shoes'],
+  },
+};
+
+// Subjective: fixed phrases. [key, label on screen, text prefix in the chart, options, single choice?]
+const SUBJ_GROUPS = [
+  ['change', 'Since last session (patient report)', '', ['Improved', 'Slightly improved', 'No change', 'Worse', 'Flared up, then settled'], true],
+  ['now', 'Current symptoms', 'Current symptoms', ['Pain at rest', 'Pain with movement', 'Stiffness', 'Morning stiffness', 'Night pain', 'Sleep disturbed by pain', 'Radiating pain', 'Numbness / tingling', 'Weakness', 'Swelling', 'Headache', 'Muscle soreness after last treatment (1-2 days)', 'No pain at present']],
+  ['agg', 'Aggravated by', 'Aggravated by', []], // filled from the region's agg list
+  ['ease', 'Eased by', 'Eased by', ['Rest', 'Heat', 'Ice', 'Stretching', 'Home exercise', 'Changing position', 'Medication', 'Treatment session']],
+  ['hep', 'Home exercise', 'Home exercise program', ['Done daily', 'Done 2-3 times a week', 'Not done'], true],
+  ['func', 'Function', 'Function', ['ADL without restriction', 'ADL still limited', 'Work without restriction', 'Work still limited', 'Returned to gym / sport', 'Sport still limited', 'Sleeping well']],
+];
+const CHANGE_TEXT = { 'Improved': 'improvement', 'Slightly improved': 'slight improvement', 'No change': 'no change', 'Worse': 'worsening',
+  'Flared up, then settled': 'a temporary flare-up that has since settled' };
+
+// Assessment: the therapist's taps only. The app never infers improvement from the numbers.
+const RESPONSE = ['Tolerated treatment well', 'Pain decreased after treatment', 'ROM improved after treatment', 'Muscle tension decreased after treatment',
+  'Movement quality improved with cueing', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)', 'No adverse reaction'];
+const NEEDS = ['pain', 'ROM', 'muscle strength', 'motor control', 'flexibility', 'joint mobility', 'posture', 'functional activity', 'return to sport'];
+
+// Plan extras. Education phrases are shortened from the template's Education sheet.
+const EDUCATION = ['Posture education (sitting / standing)', 'HEP reviewed for correct technique', 'HEP updated', 'Self-stretching instruction', 'Self-mobilization / self-release instruction',
+  'Sleeping position education', 'Ergonomic / workstation advice', 'Activity modification advice', 'Load management for gym / sport', 'Swelling management advice'];
+const NEXT_PLAN = ['Continue current treatment plan.', 'Progress exercise load and repetitions.', 'Progress to functional and sport-specific training.', 'Add balance and proprioception training.',
+  'Focus on pain and muscle tension control.', 'Re-evaluate at the next visit.', 'Review HEP at the next visit.', 'Reduce treatment frequency.', 'Plan discharge with independent HEP.'];
+const FREQ = ['1x/week', '2x/week', '3x/week'];
+
+const SHOULDER_TX = {
+  mt: ['Soft tissue release (shoulder, parascapular)', 'Myofascial release (pec minor, rotator cuff, upper trapezius)', 'GH joint play and mobilization',
+    'GH inferior glide', 'Grade 1-2 distraction and gliding', 'MWM for elevation', 'Scapular mobilization', 'Thoracic spine mobilization', 'Neural mobilization', 'PROM/AAROM within pain-free range'],
+  te: ['Scapular motor control training', 'Scapular stabilization exercise', 'ER strengthening with Thera-band', 'Scapular retraction rows',
+    'Serratus anterior, middle and lower trapezius exercise', 'Stretching (pec minor, posterior cuff)', 'Pendulum exercise', 'Closed-chain stability exercise', 'Thoracic extension/rotation mobility'],
+  ta: ['Functional reaching and lifting training', 'Push-pull training', 'Overhead task training',
+    'Multi-plane reaching tasks', 'Functional lifting and carrying', 'Reaching with trunk stabilization', 'Sit-to-stand with reaching',
+    'Desk-work posture and reaching training', 'Sport-specific task training (throwing, swinging, pressing)', 'Graded return to weight training'],
+};
+// Other regions' treatment lists are appended below as TX_REGIONS (generated from the template's "<region> 2" sheets).
+// Note: only the cervical sheet has a Therapeutic Activities column; the other regions' "ta" lists are standard functional activities and need the owner's review.
+const TX_REGIONS = Object.assign({ Shoulder: SHOULDER_TX }, {
+ "Cervical": {
+  "mt": [
+   "Suboccipital manual stretch and release",
+   "Myofascial and trigger point release (UT, levator, rhomboids)",
+   "Soft tissue release (neck, shoulder girdle)",
+   "Cervicothoracic joint mobilization",
+   "Cervical facet joint mobilization",
+   "Manual cervical traction / distraction",
+   "MET stretching of neck muscles",
+   "Neural tissue mobilization (neck, shoulders)",
+   "PA and lateral glide mobilization (C4-T2)",
+   "C1-2 rotation mobilization with deep friction massage"
+  ],
+  "te": [
+   "Cervical SNAG exercise with towel",
+   "Deep neck flexor activation (craniocervical flexion)",
+   "Deep cervical extensor activation in prone",
+   "Cervical rotation with ball on wall",
+   "Seated row with Thera-band",
+   "Thoracic mobility exercise with foam roller",
+   "Neck and upper back stretching exercise",
+   "Postural correction exercise with a wand",
+   "Pectoralis major/minor elongation on foam roller",
+   "Breathing exercise and ventilatory muscle training"
+  ],
+  "ta": [
+   "Postural correction training for desk work and phone use",
+   "Wall push-up with cervical neutral alignment",
+   "Functional reaching with cervical stability",
+   "Simulated work tasks with head-trunk coordination",
+   "Tall kneeling with controlled head rotation",
+   "Head-mounted laser tracking on foam pad",
+   "Wall squat with sustained chin tuck",
+   "Simulated floor lifting with cervical neutral",
+   "Sit-to-stand with neutral cervical posture",
+   "Loaded carry with chin tuck"
+  ]
+ },
+ "Elbow": {
+  "mt": [
+   "Elbow joint mobilization and traction",
+   "Soft tissue release (elbow, forearm)",
+   "Muscle energy technique (elbow, forearm)",
+   "Friction and soft tissue mobilization (forearm)",
+   "Humeroradial joint mobilization",
+   "Pronator teres and FCR tendon mobilization",
+   "ECRB and EDC soft tissue mobilization",
+   "Elbow joint distraction (Grade I-II)",
+   "Anterior glide of olecranon (Grade II-III)",
+   "Ulnar distraction with distal glide"
+  ],
+  "te": [
+   "Forearm muscle stretching (epicondyle attachments)",
+   "Hold-relax with motor control training",
+   "Wrist extensor stretching",
+   "Isometric contraction within pain-free range",
+   "AROM of wrist and fingers",
+   "Controlled movement with free weights",
+   "Eccentric exercise (low weight, high repetitions)",
+   "Supinator/pronator eccentric exercise with Thera-band",
+   "ER strengthening with Thera-band",
+   "Foam roller self-release (rhomboid, teres minor, forearm)"
+  ],
+  "ta": [
+   "Gripping and lifting task training",
+   "Push/pull task training",
+   "Carrying task training (grocery bags)",
+   "Functional reaching and lifting training",
+   "Keyboard and mouse ergonomic training",
+   "Twisting task training (door handle, jar opening)",
+   "Tool-use simulation",
+   "Weight-bearing through upper limb training",
+   "Return-to-gym task training"
+  ]
+ },
+ "Wrist/Hand": {
+  "mt": [
+   "Wrist joint mobilization and traction",
+   "Soft tissue release (wrist, forearm)",
+   "Muscle energy technique (wrist, forearm)",
+   "Interphalangeal joint mobilization",
+   "Carpal joint mobilization",
+   "Soft tissue mobilization (lumbricals, forearm muscles)",
+   "Gentle manual therapy on TFCC",
+   "Soft tissue mobilization (EPB, APL tendons)",
+   "Proximal radioulnar joint mobilization",
+   "1st metacarpal base glide and 1st MCP mobilization"
+  ],
+  "te": [
+   "Forearm muscle stretching (epicondyle attachments)",
+   "Hold-relax with motor control training",
+   "Finger and forearm muscle stretching",
+   "Static and eccentric strengthening exercise",
+   "Muscle re-education exercise",
+   "AROM of wrist and fingers",
+   "Controlled movement with free weights",
+   "Eccentric exercise with dumbbell (low weight, high reps)",
+   "EPB/APL eccentric re-education training",
+   "Thumb abduction/flexion/extension/adduction exercise"
+  ],
+  "ta": [
+   "Grip and pinch task training",
+   "Fine motor task training (buttons, writing)",
+   "Keyboard and mouse ergonomic training",
+   "Lifting with neutral wrist position training",
+   "Meal preparation task simulation",
+   "Reaching for items on shelves training",
+   "Twisting task training (jar, door handle)",
+   "Weight-bearing through wrist training",
+   "Carrying task training"
+  ]
+ },
+ "Lumbar": {
+  "mt": [
+   "Deep tissue release (abdominals, iliopsoas)",
+   "Soft tissue massage (paraspinals, QL, gluteals)",
+   "Graston technique (posterior superficial back line)",
+   "Hip flexor release with release ball",
+   "Myofascial release (mid-back, thoracolumbar)",
+   "Lumbar facet joint mobilization",
+   "Lumbar PA mobilization (L2-5, Grade III)",
+   "Lumbar and SI joint mobilization with manual traction",
+   "Lumbar/thoracic rotational mobilization in side-lying",
+   "Mulligan technique with lumbar flexion in sitting"
+  ],
+  "te": [
+   "Thoracic rotation exercise in side-lying",
+   "Single-leg standing on Bosu",
+   "SLR with lumbar neutral (core activation)",
+   "Lumbopelvic and lumbosacral mobility training",
+   "Transverse abdominis strengthening (drawing-in maneuver)",
+   "Side plank progression (QL, obliques)",
+   "Bird dog exercise with gym ball",
+   "Stretching (hamstrings, calves, ITB, paraspinals, QL)",
+   "Diaphragmatic breathing exercise",
+   "Hip-hinge motion training with foam roller"
+  ],
+  "ta": [
+   "Lifting and carrying mechanics training",
+   "Forward bending and floor pick-up training",
+   "Sit-to-stand training",
+   "Squat training for low-seat transfers",
+   "Household task simulation (vacuuming, mopping, laundry)",
+   "Sitting and standing posture training for desk work",
+   "Prolonged standing tolerance training",
+   "Bed mobility and transfer training",
+   "Stair negotiation training"
+  ]
+ },
+ "Hip": {
+  "mt": [
+   "Hip AP glide mobilization (Grade II-III)",
+   "Myofascial release (anterior thigh)",
+   "Hip joint play and mobilization",
+   "Soft tissue release (hip, gluteal region)",
+   "Hip joint mobilization with manual traction",
+   "Soft tissue release (quadriceps, hamstring, TFL, ITB)",
+   "Soft tissue release (inguinal, adductor, rectus femoris)",
+   "Lumbar/hip manipulation with gluteal myofascial release",
+   "Deep tissue release (popliteus, hamstring, gluteus maximus)",
+   "ART with Graston tool (quadriceps)"
+  ],
+  "te": [
+   "90/90 hip stretching",
+   "Gluteal activation in side-lying with ball",
+   "Stretching (calf, ITB, hip)",
+   "Hip motor control and stability training",
+   "Lumbopelvic and hip joint mobility training",
+   "Posture correction exercise",
+   "Posture awareness and balance training",
+   "Dynamic hip joint stability exercise",
+   "Stretching (hamstring, hip flexor, quadriceps)",
+   "Strengthening (quadriceps, gluteals, VMO)"
+  ],
+  "ta": [
+   "Sit-to-stand training",
+   "Stair negotiation training",
+   "Gait training with heel-to-toe sequencing",
+   "Squat training for low-seat transfers",
+   "Single-leg stance functional training",
+   "Lifting from floor with correct body mechanics",
+   "Floor-to-stand transfer training (half-kneel strategy)",
+   "Carrying task training",
+   "Household task simulation (vacuuming, mopping, laundry)"
+  ]
+ },
+ "Knee": {
+  "mt": [
+   "Mulligan mobilization with movement (knee)",
+   "ART with Graston tool (hamstring)",
+   "Graston technique (rectus femoris)",
+   "Patellofemoral joint mobilization",
+   "Supra- and infrapatellar glides (Grade II-IV)",
+   "Deep tissue release (popliteus, hamstring, gluteus maximus)",
+   "Knee joint play and mobilization",
+   "Knee joint mobilization with manual traction",
+   "Soft tissue release (knee ligaments and muscles)",
+   "MET, positional release and functional massage (knee, thigh)"
+  ],
+  "te": [
+   "Shin box exercise with isometric hold",
+   "Bird dog exercise with gym ball",
+   "Backward rocking with hip distraction",
+   "Posterior hip capsule stretching with box",
+   "Single-leg lunge and single-leg standing",
+   "Isometric quadriceps contraction in sitting",
+   "Stretching (hamstring, calf, hip flexor, quadriceps, ITB)",
+   "Strengthening (quadriceps, gluteals, VMO)",
+   "Isometric and isotonic exercise (knee, lower extremity)",
+   "Posture and proprioception training (knee, lower extremity)"
+  ],
+  "ta": [
+   "Sit-to-stand training",
+   "Stair negotiation training",
+   "Squat training for low-seat transfers",
+   "Gait training with heel-to-toe sequencing",
+   "Step-up and step-down training",
+   "Single-leg stance functional training",
+   "Lifting from floor with correct body mechanics",
+   "Carrying task training",
+   "Return-to-sport movement training"
+  ]
+ },
+ "Ankle/Foot": {
+  "mt": [
+   "Ankle joint play and mobilization",
+   "Soft tissue release (ankle, shin)",
+   "Ankle joint mobilization with manual traction",
+   "MET, positional release and functional massage (ankle, shin)",
+   "Soft tissue mobilization (ankle ligaments, peroneal tendon)",
+   "ART with Graston (Achilles tendon, gastrocnemius)",
+   "Metatarsal joint mobilization",
+   "Myofascial release (peroneal fascia)",
+   "Tarsal plantar/dorsal glide mobilization",
+   "Proximal phalanx dorsal glide (toe extension)"
+  ],
+  "te": [
+   "Isometric and isotonic exercise (calf, ankle)",
+   "Posture and proprioception training (ankle, lower extremity)",
+   "Ankle muscle re-education with isotonic exercise",
+   "Achilles tendon and calf stretching",
+   "Toe gripping exercise (foot intrinsics)",
+   "Plantar fascia stretching with roller",
+   "MTP extension stretching",
+   "Towel crumple exercise",
+   "Medial longitudinal arch raising (foot doming)",
+   "Heel and toe raise exercise"
+  ],
+  "ta": [
+   "Gait training with heel-to-toe sequencing",
+   "Stair negotiation training",
+   "Single-leg balance training on unstable surface",
+   "Sit-to-stand training",
+   "Lunge and single-leg deadlift functional training",
+   "Uneven surface walking training",
+   "Step-up and step-down training",
+   "Carrying task training",
+   "Return-to-running movement training"
+  ]
+ }
+});
