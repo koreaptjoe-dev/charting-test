@@ -27,6 +27,10 @@
   .back { width: auto; border: 0; background: none; color: var(--navy); padding: 4px 0; margin: 0 0 6px; }
   .note { font-size: 14px; color: var(--muted); } .err { color: var(--bad); } .good { color: var(--ok); }
   summary { color: var(--navy); font-size: 14px; margin-top: 6px; }
+  .trow { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .trow span { flex: 1; } .trow button, .pick button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
+  .trow button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
 </head>
@@ -37,7 +41,14 @@
 const KEY = 'charting-app-v1';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
 const REQUIRED = ['vas', 'subjective', 'tx', 'plan'];
-const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', planUpdate: 'Plan update (reassessment day)' };
+const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
+// Shoulder only for now. Painful arc, ER lag, Hawkins-Kennedy, Empty can are from the book-checked list
+// (company/charting-app-planning/reassessment-items-KO.md); the rest await the owner's review.
+const SHOULDER_TESTS = ['Painful arc', 'Neer', 'Hawkins-Kennedy', 'Empty can (Jobe)', 'Drop arm', 'ER lag sign', 'Lift-off', 'Belly press',
+  "Speed's", "Yergason's", "O'Brien's", 'Apprehension', 'Relocation', 'Sulcus sign', 'Cross-body adduction'];
+// Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
+const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
+const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + ' (' + t.side + ') ' + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
@@ -68,6 +79,7 @@ function missing(p) {
   const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : (d[k] || '').trim()));
   if (due(p) && !d.notReassessed) {
     if (!(d.rom || '').trim()) m.push('rom');
+    if (testRows(p, d).some(t => !t.side || !t.result)) m.push('testsIncomplete');
     if (p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim()) m.push('planUpdate');
   }
   return m;
@@ -125,10 +137,25 @@ function entryView(p) {
        h('div', { className: 'prev' }, 'VAS ' + p.prev.vas + '\nS: ' + p.prev.subjective + '\nTx: ' + p.prev.tx + '\nPlan: ' + p.prev.plan,
          p.prev.soap && h('details', {}, h('summary', {}, 'Show full SOAP'), h('div', {}, p.prev.soap)))]
     : [h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')];
+  const tests = h('div');
+  const drawTests = () => {
+    const rows = testRows(p, d);
+    const commit = () => { d.testList = rows; save(); drawTests(); refresh(); };
+    const opt = (t, key, val, text) => h('button', { className: t[key] === val ? 'on' : '', ariaPressed: String(t[key] === val), onclick: () => { t[key] = val; commit(); } }, text);
+    tests.replaceChildren(
+      ...rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name),
+        opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
+        h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
+      h('details', {}, h('summary', {}, 'Add shoulder test'), h('div', { className: 'pick' },
+        SHOULDER_TESTS.map(name => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name)))));
+    tests.querySelector('details').open = tests.dataset.open === '1';
+    tests.querySelector('details').ontoggle = e => tests.dataset.open = e.target.open ? '1' : '';
+  };
+  drawTests();
   const box = h('input', { type: 'checkbox', checked: !!d.notReassessed, onchange: () => { d.notReassessed = box.checked; save(); refresh(); } });
   const re = due(p) ? h('div', { className: 'card' },
       h('span', { className: 'tag warn' }, 'Reassessment due today'),
-      field('rom', 'ROM (pain-free active)'), field('mmt', 'MMT'), field('tests', 'Tests'),
+      field('rom', 'ROM (pain-free active)'), field('mmt', 'MMT'), h('label', {}, 'Tests · Shoulder'), tests, field('testsOther', 'Other tests'),
       h('label', { className: 'check' }, box, 'Not reassessed today')) : null;
   refresh();
   return [
@@ -157,7 +184,7 @@ async function sync() {
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]) })) }) });
+      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]), tests: testsText(p, state.drafts[p.pin]), testList: testRows(p, state.drafts[p.pin]) })) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
     const sent = new Set(r.received);
