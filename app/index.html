@@ -47,22 +47,19 @@ const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Pl
 // (company/charting-app-planning/shoulder-tests-review-KO.md). Which tests stay on the list is the owner's call.
 const SHOULDER_TESTS = [ // [name, structure · purpose] - the notes are on-screen help only, never sent to the EMR
   ['Painful arc', 'Subacromial tissues · pain 60–120° (AC joint: 170–180°)'],
-  ['Neer', 'Supraspinatus, biceps LH · RC-related pain (provocation)'],
   ['Hawkins-Kennedy', 'Supraspinatus · RC-related pain (provocation)'],
-  ['Empty can (Jobe)', 'Supraspinatus · pain/weakness: tendinopathy or tear'],
+  ['Resisted ER', 'Infraspinatus · pain/weakness on resisted ER'],
   ['Drop arm', 'Supraspinatus · full-thickness tear'],
   ['ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear'],
-  ['Lift-off', 'Subscapularis · tear'],
   ['Belly press', 'Subscapularis · tear'],
-  ["Speed's", 'Biceps long head · biceps tendinopathy'],
-  ["Yergason's", 'Biceps long head · tendinopathy, transverse ligament'],
-  ["O'Brien's (active compression)", 'Superior labrum, AC joint · SLAP lesion'],
-  ['Apprehension', 'Anterior capsule and labrum · anterior instability'],
-  ['Relocation', 'Anterior capsule and labrum · confirms anterior instability'],
+];
+const SHOULDER_IF = [ // only when the first assessment pointed this way
+  ['Apprehension + Relocation', 'Anterior capsule and labrum · anterior instability'],
   ['Sulcus sign', 'Inferior GH stability · inferior laxity (MDI if + with Feagin)'],
+  ["Speed's", 'Biceps long head · biceps tendinopathy'],
   ['Cross-body adduction', 'AC joint · AC joint pathology'],
 ];
-const TEST_NOTE = Object.fromEntries(SHOULDER_TESTS);
+const TEST_NOTE = Object.fromEntries([...SHOULDER_TESTS, ...SHOULDER_IF]);
 // Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
 const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
 const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + ' (' + t.side + ') ' + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
@@ -163,8 +160,8 @@ function entryView(p) {
       ...rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, TEST_NOTE[t.name] || '')),
         opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
         h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
-      h('details', {}, h('summary', {}, 'Add shoulder test'), h('div', { className: 'pick' },
-        SHOULDER_TESTS.map(([name, note]) => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name, h('small', {}, note))))));
+      h('details', {}, h('summary', {}, 'Add shoulder test'), [['', SHOULDER_TESTS], ['Only if relevant (instability, biceps, AC joint)', SHOULDER_IF]].flatMap(([title, list]) => [title && h('label', {}, title), h('div', { className: 'pick' },
+        list.map(([name, note]) => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name, h('small', {}, note))))])));
     tests.querySelector('details').open = tests.dataset.open === '1';
     tests.querySelector('details').ontoggle = e => tests.dataset.open = e.target.open ? '1' : '';
   };
