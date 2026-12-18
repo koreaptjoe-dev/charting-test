@@ -37,7 +37,7 @@
 const KEY = 'charting-app-v1';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
 const REQUIRED = ['vas', 'subjective', 'tx', 'plan'];
-const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM' };
+const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', planUpdate: 'Plan update (reassessment day)' };
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
@@ -61,10 +61,15 @@ const h = (tag, props = {}, ...kids) => {
 };
 
 const due = p => p.visitNo && p.visitNo % 3 === 0;
+// Plan is prefilled from the previous visit; on a reassessment day it must be edited or marked reviewed.
+const planOf = (p, d) => (d.plan ?? (p.prev && p.prev.plan) ?? '').trim();
 function missing(p) {
   const d = state.drafts[p.pin] || {};
-  const m = REQUIRED.filter(k => !(d[k] || '').trim());
-  if (due(p) && !d.notReassessed && !(d.rom || '').trim()) m.push('rom');
+  const m = REQUIRED.filter(k => !(k === 'plan' ? planOf(p, d) : (d[k] || '').trim()));
+  if (due(p) && !d.notReassessed) {
+    if (!(d.rom || '').trim()) m.push('rom');
+    if (p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim()) m.push('planUpdate');
+  }
   return m;
 }
 function status(p) {
@@ -99,9 +104,11 @@ function listView() {
 function entryView(p) {
   const d = state.drafts[p.pin] || (state.drafts[p.pin] = {});
   const field = (key, label, multi) => {
-    const el = h(multi ? 'textarea' : 'input', { value: d[key] || '', autocapitalize: 'sentences',
+    const el = h(multi ? 'textarea' : 'input', { value: key === 'plan' ? planOf(p, d) : d[key] || '', autocapitalize: 'sentences',
       oninput: () => { d[key] = el.value; save(); refresh(); } });
     if (!multi) el.type = 'text';
+    if (key === 'plan' && due(p) && p.prev && p.prev.plan) return [h('label', {}, label), el,
+      h('button', { onclick: () => { el.value = d.plan = p.prev.plan.trim() + ' (reviewed, no change)'; save(); refresh(); } }, 'Plan reviewed, no change')];
     return [h('label', {}, label), el];
   };
   const stat = h('p', { className: 'note' });
@@ -150,7 +157,7 @@ async function sync() {
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin] })) }) });
+      body: JSON.stringify({ drafts: ready.map(p => ({ pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, ...state.drafts[p.pin], plan: planOf(p, state.drafts[p.pin]) })) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
     const sent = new Set(r.received);
