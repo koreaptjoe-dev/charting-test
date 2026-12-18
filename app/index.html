@@ -27,10 +27,11 @@
   .back { width: auto; border: 0; background: none; color: var(--navy); padding: 4px 0; margin: 0 0 6px; }
   .note { font-size: 14px; color: var(--muted); } .err { color: var(--bad); } .good { color: var(--ok); }
   summary { color: var(--navy); font-size: 14px; margin-top: 6px; }
-  .trow { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-  .trow span { flex: 1; } .trow button, .pick button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
+  .trow { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .trow span { flex: 1 1 100%; } .trow button, .pick button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
   .trow button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pick { display: grid; gap: 6px; margin-top: 8px; } .pick button { text-align: left; }
+  small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
 </head>
@@ -44,8 +45,24 @@ const REQUIRED = ['vas', 'subjective', 'tx', 'plan'];
 const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 // Shoulder only for now. Painful arc, ER lag, Hawkins-Kennedy, Empty can are from the book-checked list
 // (company/charting-app-planning/reassessment-items-KO.md); the rest await the owner's review.
-const SHOULDER_TESTS = ['Painful arc', 'Neer', 'Hawkins-Kennedy', 'Empty can (Jobe)', 'Drop arm', 'ER lag sign', 'Lift-off', 'Belly press',
-  "Speed's", "Yergason's", "O'Brien's", 'Apprehension', 'Relocation', 'Sulcus sign', 'Cross-body adduction'];
+const SHOULDER_TESTS = [ // [name, structure · purpose] - the notes are on-screen help only, never sent to the EMR
+  ['Painful arc', 'Supraspinatus / subacromial space · pain at 60-120° abduction'],
+  ['Neer', 'Supraspinatus, biceps long head · subacromial impingement'],
+  ['Hawkins-Kennedy', 'Supraspinatus · subacromial impingement'],
+  ['Empty can (Jobe)', 'Supraspinatus · tendinopathy or tear'],
+  ['Drop arm', 'Supraspinatus · full-thickness tear'],
+  ['ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear'],
+  ['Lift-off', 'Subscapularis · tear'],
+  ['Belly press', 'Subscapularis · tear'],
+  ["Speed's", 'Biceps long head · tendinopathy, SLAP'],
+  ["Yergason's", 'Biceps long head · tendinopathy, transverse ligament'],
+  ["O'Brien's", 'Superior labrum, AC joint · SLAP lesion'],
+  ['Apprehension', 'Anterior capsule and labrum · anterior instability'],
+  ['Relocation', 'Anterior capsule and labrum · confirms anterior instability'],
+  ['Sulcus sign', 'Inferior capsule · inferior or multidirectional laxity'],
+  ['Cross-body adduction', 'AC joint · AC joint pathology'],
+];
+const TEST_NOTE = Object.fromEntries(SHOULDER_TESTS);
 // Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
 const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
 const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + ' (' + t.side + ') ' + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
@@ -143,11 +160,11 @@ function entryView(p) {
     const commit = () => { d.testList = rows; save(); drawTests(); refresh(); };
     const opt = (t, key, val, text) => h('button', { className: t[key] === val ? 'on' : '', ariaPressed: String(t[key] === val), onclick: () => { t[key] = val; commit(); } }, text);
     tests.replaceChildren(
-      ...rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name),
+      ...rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, TEST_NOTE[t.name] || '')),
         opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
         h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
       h('details', {}, h('summary', {}, 'Add shoulder test'), h('div', { className: 'pick' },
-        SHOULDER_TESTS.map(name => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name)))));
+        SHOULDER_TESTS.map(([name, note]) => h('button', { onclick: () => { rows.push({ name, side: '', result: '' }); commit(); } }, name, h('small', {}, note))))));
     tests.querySelector('details').open = tests.dataset.open === '1';
     tests.querySelector('details').ontoggle = e => tests.dataset.open = e.target.open ? '1' : '';
   };
