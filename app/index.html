@@ -43,23 +43,23 @@ const KEY = 'charting-app-v1';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
 const REQUIRED = ['vas', 'subjective', 'tx', 'plan'];
 const LABEL = { vas: 'VAS', subjective: 'Subjective', tx: 'Treatment', plan: 'Plan', rom: 'ROM', planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
-// Shoulder only for now. Painful arc, ER lag, Hawkins-Kennedy, Empty can are from the book-checked list
-// (company/charting-app-planning/reassessment-items-KO.md); the rest await the owner's review.
+// Shoulder only for now. Wording checked against Magee ch.5 on 2026-12-18
+// (company/charting-app-planning/shoulder-tests-review-KO.md). Which tests stay on the list is the owner's call.
 const SHOULDER_TESTS = [ // [name, structure · purpose] - the notes are on-screen help only, never sent to the EMR
-  ['Painful arc', 'Supraspinatus / subacromial space · pain at 60-120° abduction'],
-  ['Neer', 'Supraspinatus, biceps long head · subacromial impingement'],
-  ['Hawkins-Kennedy', 'Supraspinatus · subacromial impingement'],
-  ['Empty can (Jobe)', 'Supraspinatus · tendinopathy or tear'],
+  ['Painful arc', 'Subacromial tissues · pain 60–120° (AC joint: 170–180°)'],
+  ['Neer', 'Supraspinatus, biceps LH · RC-related pain (provocation)'],
+  ['Hawkins-Kennedy', 'Supraspinatus · RC-related pain (provocation)'],
+  ['Empty can (Jobe)', 'Supraspinatus · pain/weakness: tendinopathy or tear'],
   ['Drop arm', 'Supraspinatus · full-thickness tear'],
   ['ER lag sign', 'Infraspinatus, supraspinatus · full-thickness tear'],
   ['Lift-off', 'Subscapularis · tear'],
   ['Belly press', 'Subscapularis · tear'],
-  ["Speed's", 'Biceps long head · tendinopathy, SLAP'],
+  ["Speed's", 'Biceps long head · biceps tendinopathy'],
   ["Yergason's", 'Biceps long head · tendinopathy, transverse ligament'],
-  ["O'Brien's", 'Superior labrum, AC joint · SLAP lesion'],
+  ["O'Brien's (active compression)", 'Superior labrum, AC joint · SLAP lesion'],
   ['Apprehension', 'Anterior capsule and labrum · anterior instability'],
   ['Relocation', 'Anterior capsule and labrum · confirms anterior instability'],
-  ['Sulcus sign', 'Inferior capsule · inferior or multidirectional laxity'],
+  ['Sulcus sign', 'Inferior GH stability · inferior laxity (MDI if + with Feagin)'],
   ['Cross-body adduction', 'AC joint · AC joint pathology'],
 ];
 const TEST_NOTE = Object.fromEntries(SHOULDER_TESTS);
