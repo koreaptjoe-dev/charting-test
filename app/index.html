@@ -118,8 +118,10 @@ const defOf = d => (d.deficit || []).filter(x => DEFICITS.includes(x)); // a ren
 // The progress answer belongs to the question it was given under; if the comparison basis changes, it must be chosen again.
 const basis = (p, d) => reassessing(p, d) && initialOf(p, d) ? 'initial' : 'last';
 const progressOf = (p, d) => d.progressBasis === basis(p, d) ? d.progress : '';
+// Two values are only compared when they are in the same unit: cm against cm, bare numbers against bare numbers.
+const unitKind = v => /cm/i.test(v || '') ? 'cm' : /^[\d.+-]+$/.test((v || '').trim()) ? 'n' : 't';
 const actOf = (p, d) => (d.act || []).filter(a => regionsOf(p, d).some(r => (ACTIVITIES[r] || []).includes(a))); // a choice left over from another region is ignored
-const pairs = (a, b, key, regs) => Object.keys(a || {}).filter(k => regs.includes(k.split('|')[0])).flatMap(k => ['R', 'L', 'V'].filter(sd => a[k][sd] && ((b || {})[k] || {})[sd]).map(sd => k.replace('|', ' ') + (sd === 'V' ? ' ' : ' ' + sd + ' ') + withUnit(k.split('|')[1], a[k][sd], key) + ' → ' + withUnit(k.split('|')[1], b[k][sd], key)));
+const pairs = (a, b, key, regs) => Object.keys(a || {}).filter(k => regs.includes(k.split('|')[0])).flatMap(k => ['R', 'L', 'V'].filter(sd => a[k][sd] && ((b || {})[k] || {})[sd] && unitKind(a[k][sd]) === unitKind(b[k][sd])).map(sd => k.replace('|', ' ') + (sd === 'V' ? ' ' : ' ' + sd + ' ') + withUnit(k.split('|')[1], a[k][sd], key) + ' → ' + withUnit(k.split('|')[1], b[k][sd], key)));
 const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
 function assessText(p, d) {
   const re = reassessing(p, d), now = d.vasNow, last = vasNow(p.prev && p.prev.vas), init = initialOf(p, d);
@@ -183,6 +185,7 @@ function goalError(p, d, f) {
   const b = goalBase(p, d, f), x = rank(f, f.x);
   if (!(x >= 0)) return f.meas === 'Strength' ? 'Target must be a grade such as 4 or 4+.' : 'Target must be a number.';
   if (!b) return '';
+  if (f.meas === 'ROM' && unitKind(b[0]) !== unitKind(f.x)) return 'Use the same unit as the baseline (' + b[0] + ').';
   const base = rank(f, b[0]), lower = f.meas === 'Pain' || lowerBetter(f, b);
   return !(base >= 0) || (lower ? x < base : x > base) ? '' : 'Target must be better than the baseline (' + b[0] + ').';
 }
@@ -246,6 +249,9 @@ function missing(p) {
   if (!progressOf(p, d)) m.push('assessment');
   if (reassessing(p, d)) {
     if (!['STG', 'LTG'].every(t => goalsOf(p, d).some(g => g.type === t))) m.push('goalNew');
+    // a goal made today is checked again: a measurement corrected afterwards can make its target wrong
+    const old = ((p.prev && p.prev.goals) || []).map(g => g.id), bad = goalsOf(p, d).find(g => !old.includes(g.id) && g.f && goalError(p, d, g.f));
+    if (bad) { LABEL.goalFix = 'Goal ' + goalLabel(bad, goalsOf(p, d)) + ': ' + goalError(p, d, bad.f) + ' Remove it and add it again'; m.push('goalFix'); }
     if (goalsDue(p, d).some(g => !goalTap(d, g).s || (goalTap(d, g).s === 'Not progressing' && !goalTap(d, g).reason))) m.push('goalStatus');
   }
   if (!defOf(d).length || !actOf(p, d).length) m.push('deficit');
