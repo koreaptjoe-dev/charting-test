@@ -1074,3 +1074,7 @@ const BOOK = {
  }
 };
 Object.entries(BOOK).forEach(([r, b]) => Object.assign(REGIONS[r], b));
+// Normal ROM ranges from special-tests-by-region.json (book-checked by the clinical advisor). Shown only on tap.
+const ROM_NORMAL = {"Shoulder": {"Flexion": "160–180°", "Abduction": "170–180°", "ER (90° abd)": "80–90°", "IR (90° abd)": "60–100°", "Extension": "50–60°"}, "Knee": {"Flexion": "0–135°", "Extension": "0–15° (hyperext.)", "Extension lag (active vs passive)": "0°"}, "Lumbar": {"Flexion": "40–60° (or fingertip-floor cm)", "Extension": "20–35°", "Side flexion L/R": "15–20°", "Repeated movement response": "centralise / peripheralise"}, "Cervical": {"Flexion": "80–90°", "Extension": "70°", "Rotation L/R": "70–90°", "Side flexion L/R": "20–45°"}, "Hip": {"Flexion": "110–120°", "Extension": "10–15°", "Abduction": "30–50°", "IR (90° flexion)": "30–40°", "ER (90° flexion)": "40–60°"}, "Ankle/Foot": {"Dorsiflexion (weight-bearing lunge)": "≥10 cm or side diff < 2 cm", "Plantarflexion": "50°", "Inversion": "45–60°", "Eversion": "15–30°"}, "Elbow": {"Flexion": "140–150°", "Extension": "0–10° (hyperext.)", "Supination": "90°", "Pronation": "80–90°"}, "Wrist/Hand": {"Wrist flexion": "80–90°", "Wrist extension": "70–90°", "Radial deviation": "15°", "Ulnar deviation": "30–45°", "Supination / pronation": "90° / 80–90°"}};
+// Start and end position per ROM movement; filled from the clinical advisor file when it arrives.
+const ROM_HOW = {};

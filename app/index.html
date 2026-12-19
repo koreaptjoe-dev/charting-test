@@ -38,6 +38,7 @@
   .chips button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   details { border-top: 1px solid var(--line); padding: 4px 0; } details summary { padding: 6px 0; margin: 0; }
   .chips button.vas { min-width: 40px; padding: 9px 0; }
+  .trow details { border: 0; padding: 0; margin: 0; } .trow summary { padding: 0; }
   button:disabled { opacity: .4; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #1c2126; }
 </style>
@@ -47,9 +48,9 @@
 <script src="data.js"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
-const KEY = 'charting-app-v2';
+const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const LABEL = { regions: 'Body region', vas: 'VAS', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+const LABEL = { regions: 'Body region', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
   planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
@@ -106,7 +107,11 @@ function objectiveText(p, d) {
 const assessText = d => [d.progress && 'Progress since last visit: ' + d.progress.toLowerCase() + '.',
   (d.resp || []).length && 'Response to treatment: ' + d.resp.map(lc).join(', ') + '.',
   (d.needs || []).length && 'Continued skilled physiotherapy is required to address: ' + d.needs.join(', ') + '.', (d.assessment || '').trim()].filter(Boolean).join(' ');
-const chart = (p, d) => ({ vas: (d.vas || '').trim(), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(d), plan: planText(p, d) });
+// VAS in three parts (owner, 2026-12-19). "Now" is required; minimum and maximum are since the last visit.
+const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
+const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
+const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
+const chart = (p, d) => ({ vas: vasText(d), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(d), plan: planText(p, d) });
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
@@ -147,7 +152,7 @@ const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.s
 function missing(p) {
   const d = state.drafts[p.pin] || {}, c = chart(p, d), regs = regionsOf(p, d), m = [];
   if (!regs.length) m.push('regions');
-  if (!c.vas) m.push('vas');
+  if (!d.vasNow) m.push('vas');
   if (!c.subjective) m.push('subjective');
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
@@ -208,12 +213,9 @@ function entryView(p) {
     return [h('label', {}, label), el];
   };
   const multi = (obj, key, items, cls) => chips(items, i => (obj[key] || []).includes(i), i => flip(obj[key] || (obj[key] = []), i), cls);
-  const single = (obj, key, items) => chips(items, i => obj[key] === i, i => obj[key] = obj[key] === i ? '' : i);
+  const single = (obj, key, items, cls) => chips(items, i => obj[key] === i, i => obj[key] = obj[key] === i ? '' : i, cls);
   const count = n => n ? ' · ' + n : '';
 
-  // --- VAS: tap one number, or two for a range. The text box stays editable for 4.5 and the like. ---
-  const vasTap = n => { const m = (d.vas || '').match(/^(\d+)\/10$/); d.vas = m && +m[1] !== n ? Math.min(m[1], n) + '-' + Math.max(m[1], n) + '/10' : n + '/10'; };
-  const vasOn = n => { const m = (d.vas || '').match(/^(\d+)(?:-(\d+))?\/10$/); return !!m && (+m[1] === n || +m[2] === n); };
 
   // --- Subjective ---
   const s = d.subj || (d.subj = {});
@@ -232,13 +234,13 @@ function entryView(p) {
     const ctl = side => key === 'mmt' && !isFree(n)
       ? h('select', { ariaLabel: n + ' ' + side, onchange: e => set(side, e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === (cur[side] || '') }, g || '–')))
       : h('input', { type: 'text', inputMode: /level|quality|response/.test(n) ? 'text' : 'decimal', value: cur[side] || '', ariaLabel: n + ' ' + side, oninput: e => set(side, e.target.value.trim()) });
-    return h('div', { className: 'trow' }, h('span', {}, n, lastTxt && h('small', {}, 'Last: ' + lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
+    return h('div', { className: 'trow' }, h('span', {}, key === 'rom' ? h('details', {}, h('summary', {}, n), h('small', {}, 'Normal: ' + ((ROM_NORMAL[r] || {})[n] || 'not listed') + ((ROM_HOW[r] || {})[n] ? ' · ' + ROM_HOW[r][n] : '') + ' · ', video(r + ' ' + n + ' goniometry'))) : n, lastTxt && h('small', {}, 'Last: ' + lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
   })]);
   const rows = testRows(p, d);
   const commit = () => { d.testList = rows; redraw(); };
   const opt = (t, key, val, text) => h('button', { className: t[key] === val ? 'on' : '', ariaPressed: String(t[key] === val), onclick: () => { t[key] = val; commit(); } }, text);
   const testBox = [
-    rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, (TEST_META[t.name] || {}).note || '')),
+    rows.map((t, i) => h('div', { className: 'trow' }, h('span', {}, t.name, h('small', {}, ((TEST_META[t.name] || {}).note || '') + ' · ', video(t.name + ' test physiotherapy'))),
       t.side !== '-' && [opt(t, 'side', 'R', 'R'), opt(t, 'side', 'L', 'L'), opt(t, 'side', 'B', 'Both')], opt(t, 'result', 'positive', '+'), opt(t, 'result', 'negative', '−'),
       h('button', { ariaLabel: 'Remove ' + t.name, onclick: () => { rows.splice(i, 1); commit(); } }, '×'))),
     regs.map(r => fold('t' + r, 'Add ' + r.toLowerCase() + ' test', uniq(REGIONS[r].tests.map(t => t[0])).map(cat => [h('label', {}, cat), h('div', { className: 'pick' },
@@ -281,8 +283,7 @@ function entryView(p) {
       ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
       : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
     P.complaints && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Complaints · carried over'), h('div', { className: 'prev' }, P.complaints)),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), chips([...Array(11).keys()].map(String), i => vasOn(+i), i => vasTap(+i), 'vas'),
-      field('vas', 'VAS (tap two numbers for a range, or type)')),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l]), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
     objective,
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, 'Progress since last visit (your judgement)'), single(d, 'progress', PROGRESS),
