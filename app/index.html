@@ -225,8 +225,10 @@ function entryView(p) {
   // --- Objective ---
   const f = d.find || (d.find = {});
   const findBox = FIND_GROUPS.map(([key, label]) => { const items = findItems(regs, key); if (!items.length) return null;
-    return fold('f' + key, label + count(items.filter(i => f[key + '|' + bare(i)]).length), chips(items, i => { const v = f[key + '|' + bare(i)]; return v === 'on' ? true : v || ''; },
-      i => { const k = key + '|' + bare(i), order = i[0] === '*' ? [undefined, 'Rt.', 'Lt.', 'both'] : [undefined, 'on']; const nx = order[(order.indexOf(f[k]) + 1) % order.length]; nx ? f[k] = nx : delete f[k]; })); });
+    const top = uniq(regs.flatMap(r => { const n = (REGIONS[r].first || {})[key]; return n ? (REGIONS[r][key] || []).slice(0, n) : REGIONS[r][key] || []; })), rest = items.filter(i => !top.includes(i));
+    const box = list => chips(list, i => { const v = f[key + '|' + bare(i)]; return v === 'on' ? true : v || ''; },
+      i => { const k = key + '|' + bare(i), order = i[0] === '*' ? [undefined, 'Rt.', 'Lt.', 'both'] : [undefined, 'on']; const nx = order[(order.indexOf(f[k]) + 1) % order.length]; nx ? f[k] = nx : delete f[k]; });
+    return fold('f' + key, label + count(items.filter(i => f[key + '|' + bare(i)]).length), box(top), rest.length ? fold('fm' + key, 'More' + count(rest.filter(i => f[key + '|' + bare(i)]).length), box(rest)) : null); });
   const measRows = (key, listKey, lastKey) => regs.map(r => [regs.length > 1 && h('label', {}, r), (REGIONS[r][key] || []).map(raw => {
     const n = bare(raw), id = r + '|' + n, last = (P[lastKey] || {})[id] || {}, cur = (d[listKey] || {})[id] || {};
     const set = (side, v) => { const L = d[listKey] || (d[listKey] = {}); (L[id] || (L[id] = {}))[side] = v; save(); refresh(); };
