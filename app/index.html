@@ -50,7 +50,7 @@
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const LABEL = { regions: 'Body region', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+const LABEL = { regions: 'Body region', side: 'Side (Rt. / Lt. / Both)', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
   planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
@@ -64,6 +64,9 @@ const uniq = a => [...new Set(a)];
 const bare = s => s.replace(/^\*/, '');
 const lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; // keeps ADL, HEP, ROM
 const regionsOf = (p, d) => (d.regions || (p.prev && p.prev.regions) || []).filter(r => REGIONS[r]);
+// Side per region (owner, 2026-12-19). Required for limbs, optional for the spine.
+const SIDE_WORD = { 'Rt.': 'right ', 'Lt.': 'left ', 'Both': 'bilateral ' };
+const sidesOf = (p, d) => d.sides || (p.prev && p.prev.sides) || {};
 const due = p => p.visitNo && p.visitNo % 3 === 0;
 const reassessing = (p, d) => (due(p) || d.reToday) && !d.notReassessed;
 
@@ -80,7 +83,7 @@ function planText(p, d) {
   return [...lines.filter(Boolean).map((t, n) => (n + 1) + '. ' + t), next && 'Next plan: ' + next].filter(Boolean).join('\n');
 }
 function subjText(p, d) {
-  const s = d.subj || {}, regs = regionsOf(p, d).join(' and ').toLowerCase();
+  const s = d.subj || {}, sd = sidesOf(p, d), regs = regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and ');
   return [s.change && 'The patient reported ' + CHANGE_TEXT[s.change] + (regs ? ' in the ' + regs + ' region' : '') + ' since the last session.',
     ...SUBJ_GROUPS.slice(1).map(([k, , pre]) => { const v = [].concat(s[k] || []); return v.length ? pre + ': ' + v.map(lc).join(', ') + '.' : ''; }),
     (d.subjective || '').trim()].filter(Boolean).join(' ');
@@ -152,6 +155,7 @@ const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.s
 function missing(p) {
   const d = state.drafts[p.pin] || {}, c = chart(p, d), regs = regionsOf(p, d), m = [];
   if (!regs.length) m.push('regions');
+  if (regs.some(r => !/Cervical|Lumbar/.test(r) && !sidesOf(p, d)[r])) m.push('side');
   if (!d.vasNow) m.push('vas');
   if (!c.subjective) m.push('subjective');
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
@@ -184,7 +188,7 @@ function listView() {
     h('div', { className: 'card' }, state.patients.map(p => {
       const [text, cls] = status(p);
       return h('div', { className: 'row', onclick: () => location.hash = '#/p/' + p.pin },
-        h('span', {}, time(p) + '  ' + p.name, h('small', {}, regionsOf(p, state.drafts[p.pin] || {}).join(', '))), h('span', { className: 'tag ' + cls }, text));
+        h('span', {}, time(p) + '  ' + p.name, h('small', {}, regionsOf(p, state.drafts[p.pin] || {}).map(r => r + (sidesOf(p, state.drafts[p.pin] || {})[r] ? ' ' + sidesOf(p, state.drafts[p.pin] || {})[r] : '')).join(', '))), h('span', { className: 'tag ' + cls }, text));
     })),
     h('button', { onclick: addPatient }, 'Add patient'),
     h('button', { className: 'primary', onclick: sync }, 'Sync with Mac'),
@@ -288,7 +292,8 @@ function entryView(p) {
     h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
-    h('div', { className: 'card' }, h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); })),
+    h('div', { className: 'card' }, h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); }),
+      regs.map(r => [h('label', {}, r + ' side' + (/Cervical|Lumbar/.test(r) ? ' (optional)' : '')), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
     h('div', { className: 'card' }, p.prev
       ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
       : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
@@ -328,7 +333,7 @@ async function sync() {
   try {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
-        return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), ...c, nextPlan: planOf(p, d),
+        return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
           complaints: P.complaints, goal: P.goal, txList: d.txList || [], reassessed: re,
           initial: P.initial || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
