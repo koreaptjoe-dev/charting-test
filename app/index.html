@@ -265,6 +265,14 @@ function entryView(p) {
       p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
       h('button', { onclick: () => { d.reToday = true; d.notReassessed = false; redraw(); } }, 'Reassess today'));
 
+  // --- Initial assessment values: typed once from the first chart, then carried on every sync. Never filled in by the app. ---
+  const fmt = m => Object.entries(m || {}).map(([k, v]) => k.split('|')[1] + ' ' + ['R', 'L', 'V'].filter(x => v[x]).map(x => (x === 'V' ? '' : x + ' ') + v[x]).join(', ')).join('; ');
+  const initCard = h('div', { className: 'card' }, P.initial
+    ? fold('init', 'Initial assessment · ' + P.initial.date, h('div', { className: 'prev' }, ['VAS ' + (P.initial.vas || '–'), 'ROM: ' + (fmt(P.initial.rom) || '–'), 'MMT: ' + (fmt(P.initial.mmt) || '–')].join('\n')))
+    : fold('init', 'Initial assessment values · enter once from the first chart' + (d.initDate ? ' · ' + d.initDate : ''),
+      field('initDate', 'Date of first assessment (dd/mm/yyyy)'), field('initVas', 'VAS at first assessment (e.g. 7/10)'),
+      regs.length ? [h('label', {}, 'ROM at first assessment'), measRows('rom', 'initRom'), h('label', {}, 'MMT at first assessment'), measRows('mmt', 'initMmt')] : h('p', { className: 'note' }, 'Pick a body region first.')));
+
   // --- Plan ---
   const groups = txGroups(regs), lastTx = P.txList || [];
   const txBox = [
@@ -298,6 +306,7 @@ function entryView(p) {
       due(p) && P.plan ? h('button', { onclick: () => { d.plan = P.plan.trim() + ' (reviewed, no change)'; redraw(); } }, 'Plan reviewed, no change') : null,
       h('label', {}, 'Frequency (optional)'), single(d, 'freq', FREQ)),
     P.goal && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, P.goal)),
+    initCard,
     h('div', { className: 'card' }, fold('preview', 'Chart preview · text that goes to the EMR', preview)),
     stat,
     h('p', { className: 'note' + (hoursLeft(p) < 12 ? ' err' : '') }, hoursLeft(p) > 0 ? 'EMR deadline: ' + hoursLeft(p) + ' h left' : 'EMR deadline passed'),
@@ -320,7 +329,8 @@ async function sync() {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), ...c, nextPlan: planOf(p, d),
-          complaints: P.complaints, goal: P.goal, txList: d.txList || [],
+          complaints: P.complaints, goal: P.goal, txList: d.txList || [], reassessed: re,
+          initial: P.initial || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
           lastFind: re ? d.find : P.lastFind, testList: re ? testRows(p, d) : P.testList }; }) }) });
