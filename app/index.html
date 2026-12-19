@@ -218,7 +218,7 @@ function goalIdeas(p, d, regs, romKeys, mmtKeys) {
     if (!base || unitKind(base[0], key) !== 'n' || /cm/.test(txt) || /hyperext/.test(whole) || lowerBetter(f, base) || (r === 'Cervical' && m === 'Flexion')) return null; // cervical flexion: normal value under review
     const nums = (txt.match(/\d+/g) || []).map(Number), normal = nums[0] === 0 ? nums[1] : nums[0], cur = Math.max(parseFloat(base[0]), parseFloat(val('rom', r, m, sd)) || 0);
     const other = sides[r] !== 'Both' && sd !== 'V' ? parseFloat(val('rom', r, m, sd === 'R' ? 'L' : 'R')) : NaN, goal = Math.floor(Math.min(normal || 0, other > cur ? other : 999, cur + 40) / 5) * 5;
-    const a = /Shoulder\|(Flexion|Abduction)/.test(key) && goal < 140 ? 'put on a jacket' : key.startsWith('Knee|Flexion') && goal < 100 ? 'walk' : act('rom', r, m);
+    const a = /Shoulder\|(Flexion|Abduction)/.test(key) && goal < 140 ? 'put on a jacket' : /^(Knee|Hip)\|Flexion/.test(key) && goal < 100 ? 'walk' : act('rom', r, m);
     return a && goal - cur >= 10 ? { ...f, act: a, x: String(goal), gap: cur / goal } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
   const mmt = mmtKeys.filter(mine).map(key => { const [r, m, sd] = key.split('|'), f = { type: 'STG', weeks: '3', meas: 'Strength', key }, base = goalBase(p, d, f), i = base && !isFree(m) ? Math.max(GRADES.indexOf(base[0].trim()), GRADES.indexOf((val('mmt', r, m, sd) || '').trim())) : -1;
     return act('mmt', r, m) && i > 0 && i < GRADES.length - 2 ? { ...f, act: act('mmt', r, m), x: GRADES[i + 1], gap: i } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
