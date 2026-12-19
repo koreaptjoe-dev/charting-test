@@ -46,12 +46,12 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261219e"></script>
+<script src="data.js?v=20261219f"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const LABEL = { regions: 'Body region', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+const LABEL = { regions: 'Body region', goalNew: 'Goal: at least one short-term and one long-term goal', goalStatus: 'Goal: status for every open goal', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
   planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
@@ -131,6 +131,7 @@ function assessText(p, d) {
     prog && (overall ? 'Overall: ' : 'Compared with last visit: ') + prog.toLowerCase() + '.',
     !overall && last && now && 'Pain now ' + last + '/10 → ' + now + '/10.',
     resp.length && 'Response to treatment: ' + resp.map(lc).join(', ') + '.',
+    re && goalsLine(p, d),
     def.length && act.length && 'Remaining ' + regPhrase(p, d) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
     re && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', re && d.outlook, (d.assessment || '').trim()].filter(Boolean).join(' ');
 }
@@ -138,7 +139,45 @@ function assessText(p, d) {
 const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
 const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
 const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
-const chart = (p, d) => ({ vas: vasText(d), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(p, d), plan: planText(p, d) });
+// ---- Goals (owner, 2026-12-19): up to 3 short-term + 3 long-term, measurable, status tapped on every reassessment day ----
+const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_MAX = 3, GOAL_LIMIT = 2000; // EMR field limit
+const GOAL_STATUS = ['Met', 'Progressing', 'Not progressing', 'Revised'], GOAL_REASON = ['flare-up', 'missed sessions', 'HEP not done', 'plateau'];
+const today = () => new Date().toLocaleDateString('en-GB');
+const goalsOf = (p, d) => d.goals || (p.prev && p.prev.goals) || [];
+const goalClosed = g => g.status === 'Met' || g.status === 'Revised';
+const goalLabel = (g, all) => g.type + ' ' + (all.filter(x => x.type === g.type).findIndex(x => x.id === g.id) + 1);
+// goals carried from an earlier visit and still open: these need a status today
+const goalsDue = (p, d) => { const old = ((p.prev && p.prev.goals) || []).map(g => g.id); return goalsOf(p, d).filter(g => old.includes(g.id) && !goalClosed(g)); };
+const sideName = (r, m, sd) => ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + r.toLowerCase() + ' ' + lc(m);
+const goalNow = (d, g) => { if (g.meas === 'Pain') return d.vasNow ? d.vasNow + '/10' : ''; if (!g.key) return null; // null = this goal has no number to re-measure
+  const [r, m, sd] = g.key.split('|'), k = g.meas === 'ROM' ? 'rom' : 'mmt', v = ((d[k + 'List'] || {})[r + '|' + m] || {})[sd]; return v ? withUnit(m, v, k) : ''; };
+const goalTap = (d, g) => (d.goalStatus || {})[g.id] || {};
+const statusLine = (d, g) => { const t = goalTap(d, g), cur = goalNow(d, g);
+  return 'Status ' + today() + ': ' + (cur === null ? '' : (cur || 'not reassessed today') + '. ') + t.s + (t.s === 'Not progressing' && t.reason ? ' (' + t.reason + ')' : '') + '.'; };
+const finalGoals = (p, d) => { const due = reassessing(p, d) ? goalsDue(p, d).map(g => g.id) : [];
+  return goalsOf(p, d).map(g => due.includes(g.id) && goalTap(d, g).s ? { ...g, status: goalTap(d, g).s, statusText: statusLine(d, g) } : g); };
+const goalOld = p => (p.prev && (p.prev.goalOld || (!(p.prev.goals || []).length && p.prev.goal))) || '';
+function goalText(p, d) {
+  const goals = finalGoals(p, d); if (!goals.length) return (p.prev && p.prev.goal) || '';
+  const text = ['STG', 'LTG'].flatMap(t => goals.filter(g => g.type === t)).map(g => goalLabel(g, goals) + ' (set ' + g.set + ', ' + g.weeks + ' weeks): ' + g.text + (g.statusText ? '\n  ' + g.statusText : '')).join('\n');
+  // the original wording goes along once, on the day of conversion, and only if it fits
+  const old = !((p.prev && p.prev.goals) || []).length && goalOld(p) ? '\nPrevious goal: ' + goalOld(p) : '';
+  return (text + old).length <= GOAL_LIMIT ? text + old : text;
+}
+// Builds the sentence from the form. A baseline is the first-assessment value, else today's measured value with today's date, else stated as not recorded.
+function makeGoal(p, d, f) {
+  const init = initialOf(p, d), n = f.weeks, act = f.act;
+  if (f.meas === 'Pain') { const b = init && vasNow(init.vas) ? [vasNow(init.vas) + '/10', init.date] : d.vasNow ? [d.vasNow + '/10', today()] : null;
+    return 'Within ' + n + ' weeks, patient will ' + act + ' with pain ≤' + f.x + '/10 (' + (b ? 'baseline ' + b[0] + ', ' + b[1] : 'baseline not recorded') + ').'; }
+  if (f.meas === 'Activity') return 'Within ' + n + ' weeks, patient will ' + act + ' for ' + f.x + ' ' + f.unit + ' with pain ≤' + f.y + '/10 (' + ((f.base || '').trim() ? 'baseline ' + f.base.trim() : 'baseline not recorded') + ').';
+  const [r, m, sd] = f.key.split('|'), k = f.meas === 'ROM' ? 'rom' : 'mmt', iv = init && ((init[k] || {})[r + '|' + m] || {})[sd], tv = ((d[k + 'List'] || {})[r + '|' + m] || {})[sd];
+  const b = iv ? [iv, init.date] : tv ? [tv, today()] : null, from = b ? 'from ' + withUnit(m, b[0], k) + ' (' + b[1] + ') ' : '', none = b ? '' : ' (baseline not recorded)';
+  return 'Within ' + n + ' weeks, ' + sideName(r, m, sd) + (k === 'rom' ? ' pain-free AROM will increase ' + from + 'to ≥' : ' strength will increase ' + from + 'to ') + withUnit(m, f.x, k) + none + ' to allow patient to ' + act + '.';
+}
+const goalReady = f => f.type && f.act && f.meas && f.weeks && (f.x || '').trim() && (f.meas === 'Pain' || (f.meas === 'Activity' ? f.unit && f.y : f.key));
+const goalsLine = (p, d) => { const all = goalsOf(p, d), part = t => goalsDue(p, d).filter(g => g.type === t && goalTap(d, g).s).map(g => goalLabel(g, all) + ' ' + goalTap(d, g).s.toLowerCase() + (goalTap(d, g).s === 'Not progressing' && goalTap(d, g).reason ? ' (' + goalTap(d, g).reason + ')' : '')).join(', ');
+  const s = [part('STG'), part('LTG')].filter(Boolean).join('; '); return s ? 'Goals: ' + s + '.' : ''; };
+const chart = (p, d) => ({ goal: goalText(p, d), vas: vasText(d), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(p, d), plan: planText(p, d) });
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
@@ -185,6 +224,10 @@ function missing(p) {
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
   if (!progressOf(p, d)) m.push('assessment');
+  if (reassessing(p, d)) {
+    if (!['STG', 'LTG'].every(t => goalsOf(p, d).some(g => g.type === t))) m.push('goalNew');
+    if (goalsDue(p, d).some(g => !goalTap(d, g).s || (goalTap(d, g).s === 'Not progressing' && !goalTap(d, g).reason))) m.push('goalStatus');
+  }
   if (!defOf(d).length || !actOf(p, d).length) m.push('deficit');
   if (reassessing(p, d) && (!d.skilled || !d.outlook)) m.push('skilled');
   if (reassessing(p, d)) {
@@ -230,10 +273,10 @@ function entryView(p) {
   const done = h('button', { className: 'primary', onclick: () => location.hash = '' });
   const refresh = () => {
     const m = missing(p), c = chart(p, d);
-    stat.textContent = m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.';
+    stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.') + (c.goal.length > GOAL_LIMIT ? ' Warning: Goal text is ' + c.goal.length + ' characters; the EMR field holds ' + GOAL_LIMIT + '.' : '');
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
-    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan]]
+    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal]]
       .map(([k, v]) => k + '\n' + (v || '–')).join('\n\n');
   };
   // Typing never re-renders (it would drop the keyboard); taps do.
@@ -303,6 +346,39 @@ function entryView(p) {
       field('initDate', 'Date of first assessment (dd/mm/yyyy)'), field('initVas', 'VAS at first assessment (e.g. 7/10)'),
       regs.length ? [h('label', {}, 'ROM at first assessment'), measRows('rom', 'initRom'), h('label', {}, 'MMT at first assessment'), measRows('mmt', 'initMmt')] : h('p', { className: 'note' }, 'Pick a body region first.')));
 
+  // --- Goal ---
+  const goals = goalsOf(p, d), gs = d.goalStatus || (d.goalStatus = {}), gf = d.gf || (d.gf = {}), dueIds = re ? goalsDue(p, d).map(g => g.id) : [];
+  const newIds = goals.filter(g => !((P.goals || []).some(o => o.id === g.id))).map(g => g.id);
+  const openCount = t => goals.filter(g => g.type === t && !goalClosed(g) && !['Met', 'Revised'].includes((gs[g.id] || {}).s)).length;
+  const gInput = (key, label) => { const el = h('input', { type: 'text', value: gf[key] || '', oninput: () => { gf[key] = el.value; save(); } }); return [h('label', {}, label), el]; };
+  const measured = k => regs.flatMap(r => (REGIONS[r][k] || []).map(bare).flatMap(m => ['R', 'L', 'V'].filter(sd => (((d[k + 'List'] || {})[r + '|' + m] || {})[sd]) || ((((initialOf(p, d) || {})[k] || {})[r + '|' + m] || {})[sd])).map(sd => r + '|' + m + '|' + sd)));
+  const keyLabel = k => { const [r, m, sd] = k.split('|'); return sideName(r, m, sd); };
+  const addGoal = () => { if (!goalReady(gf)) return alert('Pick the type, activity, measure, target and time frame first.');
+    d.goals = [...goals, { id: Date.now().toString(36), type: gf.type, meas: gf.meas, key: gf.meas === 'ROM' || gf.meas === 'Strength' ? gf.key : '', weeks: gf.weeks, set: today(), text: makeGoal(p, d, gf) }]; d.gf = {}; redraw(); };
+  const goalCard = !re
+    ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
+        h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
+    : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, 'Goal · review today'),
+      goalOld(p) && fold('gold', 'Previous goal (kept as written)', h('div', { className: 'prev' }, goalOld(p))),
+      goals.map(g => [h('div', { className: 'prev' }, goalLabel(g, goals) + ' (set ' + g.set + ', ' + g.weeks + ' weeks): ' + g.text + (goalClosed(g) && g.statusText ? '\n  ' + g.statusText : '')),
+        dueIds.includes(g.id) && [chips(GOAL_STATUS, i => (gs[g.id] || {}).s === i, i => gs[g.id] = (gs[g.id] || {}).s === i ? {} : { s: i }),
+          (gs[g.id] || {}).s === 'Not progressing' && [h('label', {}, 'Reason'), chips(GOAL_REASON, i => gs[g.id].reason === i, i => gs[g.id].reason = i)],
+          (gs[g.id] || {}).s === 'Met' && h('p', { className: 'note' }, 'Goal met. Consider adding a new goal below.'),
+          (gs[g.id] || {}).s === 'Revised' && h('p', { className: 'note' }, 'The old goal stays on record. Add the revised goal below.')],
+        newIds.includes(g.id) && h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove this goal')]),
+      fold('gadd', 'Add goal · up to ' + GOAL_MAX + ' short-term and ' + GOAL_MAX + ' long-term',
+        h('label', {}, 'Type'), chips(['STG', 'LTG'].filter(t => openCount(t) < GOAL_MAX), i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
+        gf.type && [h('label', {}, 'Time frame (weeks)'), single(gf, 'weeks', GOAL_WEEKS[gf.type])],
+        h('label', {}, 'Activity'), single(gf, 'act', uniq(regs.flatMap(r => GOAL_ACTIVITIES[r] || []))),
+        h('label', {}, 'Measure'), chips(['Pain', 'ROM', 'Strength', 'Activity'], i => gf.meas === i, i => { gf.meas = gf.meas === i ? '' : i; gf.key = ''; gf.x = ''; }),
+        gf.meas === 'Pain' && [h('label', {}, 'Target pain (at or below)'), single(gf, 'x', [...Array(11).keys()].map(String), 'vas')],
+        (gf.meas === 'ROM' || gf.meas === 'Strength') && (k => { const keys = measured(k);
+          return keys.length ? [h('label', {}, 'Which measurement'), h('div', { className: 'chips' }, keys.map(k2 => h('button', { className: gf.key === k2 ? 'on' : '', ariaPressed: String(gf.key === k2), onclick: () => { gf.key = gf.key === k2 ? '' : k2; redraw(); } }, keyLabel(k2)))),
+            gInput('x', k === 'rom' ? 'Target (number only = degrees)' : 'Target (grade, e.g. 4+)')] : h('p', { className: 'note' }, 'Measure ' + (k === 'rom' ? 'ROM' : 'MMT') + ' above first, or enter first-assessment values.'); })(gf.meas === 'ROM' ? 'rom' : 'mmt'),
+        gf.meas === 'Activity' && [gInput('x', 'Target amount (number)'), h('label', {}, 'Unit'), single(gf, 'unit', ['min', 'reps', 'kg', 'm']),
+          h('label', {}, 'With pain at or below'), single(gf, 'y', [...Array(11).keys()].map(String), 'vas'), gInput('base', 'Baseline, only if it was measured (optional)')],
+        h('button', { onclick: addGoal }, 'Add this goal')));
+
   // --- Plan ---
   const groups = txGroups(regs), lastTx = P.txList || [];
   const txBox = [
@@ -339,7 +415,7 @@ function entryView(p) {
       h('label', {}, 'Next plan'), nextBox, planEl,
       due(p) && P.plan ? h('button', { onclick: () => { d.plan = P.plan.trim() + ' (reviewed, no change)'; redraw(); } }, 'Plan reviewed, no change') : null,
       h('label', {}, 'Frequency (optional)'), single(d, 'freq', FREQ)),
-    P.goal && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, P.goal)),
+    goalCard,
     initCard,
     h('div', { className: 'card' }, fold('preview', 'Chart preview · text that goes to the EMR', preview)),
     stat,
@@ -363,7 +439,7 @@ async function sync() {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
-          complaints: P.complaints, goal: P.goal, txList: d.txList || [], reassessed: re,
+          complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re,
           initial: initialOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
