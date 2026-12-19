@@ -256,6 +256,7 @@ function missing(p) {
   if (reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
     if (d.outlook !== OUTLOOK[2] && !(goalsOpen(p, d, 'STG') && goalsOpen(p, d, 'LTG') && goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG') >= GOAL_MIN)) { LABEL.goalNew = 'Goal: ' + GOAL_MIN + ' to ' + GOAL_MAX + ' open goals in total, at least one short-term and one long-term (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
+    if (goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG') > GOAL_MAX) { LABEL.goalMany = 'Goal: at most ' + GOAL_MAX + ' open goals (now ' + (goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG')) + '). Remove a new goal or mark one Met/Revised'; m.push('goalMany'); }
     if (goalText(p, d).length > GOAL_LIMIT) { LABEL.goalLong = 'Goal text is ' + goalText(p, d).length + ' characters (EMR limit ' + GOAL_LIMIT + '): shorten or remove a goal'; m.push('goalLong'); }
     // a goal made today is checked again: a measurement corrected afterwards can make its target wrong
     const old = ((p.prev && p.prev.goals) || []).map(g => g.id), bad = goalsOf(p, d).find(g => !old.includes(g.id) && g.f && goalError(p, d, g.f));
