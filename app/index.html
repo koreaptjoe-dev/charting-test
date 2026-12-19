@@ -46,7 +46,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261219f"></script>
+<script src="data.js?v=20261219g"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -150,6 +150,8 @@ const goalClosed = g => g.status === 'Met' || g.status === 'Revised';
 const goalLabel = (g, all) => g.type + ' ' + (all.filter(x => x.type === g.type).findIndex(x => x.id === g.id) + 1);
 // goals carried from an earlier visit and still open: these need a status today
 const goalsDue = (p, d) => { const old = ((p.prev && p.prev.goals) || []).map(g => g.id); return goalsOf(p, d).filter(g => old.includes(g.id) && !goalClosed(g)); };
+// In a goal sentence: the region is dropped when the movement already names the joint, and a muscle note in brackets is left out for strength.
+const goalName = (r, m, sd, k) => { const n = k === 'mmt' ? m.replace(/\s*\(.*\)/, '') : m; return /hip|knee|wrist|elbow|trunk|cervical|scapular|pelvic|thumb/i.test(n) ? ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + lc(n) : sideName(r, n, sd); };
 const sideName = (r, m, sd) => ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + r.toLowerCase() + ' ' + lc(m);
 const goalNow = (d, g) => { if (g.meas === 'Pain') return d.vasNow ? d.vasNow + '/10' : ''; if (!g.key) return null; // null = this goal has no number to re-measure
   const [r, m, sd] = g.key.split('|'), k = g.meas === 'ROM' ? 'rom' : 'mmt', v = ((d[k + 'List'] || {})[r + '|' + m] || {})[sd]; return v ? withUnit(m, v, k) : ''; };
@@ -199,21 +201,27 @@ function makeGoal(p, d, f) {
   if (f.meas === 'Activity') return 'Within ' + n + ' weeks, patient will ' + act + ' for ' + f.x.trim() + ' ' + f.unit + ' with pain ≤' + f.y + '/10 (' + ((f.base || '').trim() ? 'baseline ' + f.base.trim() : 'baseline not recorded') + ').';
   const [r, m, sd] = f.key.split('|'), k = f.meas === 'ROM' ? 'rom' : 'mmt', lower = lowerBetter(f, b), from = b ? 'from ' + withUnit(m, b[0], k) + ' (' + b[1] + ') ' : '', none = b ? '' : ' (baseline not recorded)';
   const what = k === 'mmt' ? ' strength' : /lag/i.test(m) || lower ? '' : ' pain-free AROM';
-  return 'Within ' + n + ' weeks, ' + sideName(r, m, sd) + what + (lower ? ' will decrease ' : ' will increase ') + from + 'to ' + (k === 'mmt' ? '' : lower ? '≤' : '≥') + withUnit(m, f.x.trim(), k) + none + ' to allow patient to ' + act + '.';
+  return 'Within ' + n + ' weeks, ' + goalName(r, m, sd, k) + what + (lower ? ' will decrease ' : ' will increase ') + from + 'to ' + (k === 'mmt' ? '' : lower ? '≤' : '≥') + withUnit(m, f.x.trim(), k) + none + ' to allow patient to ' + act + '.';
 }
-// Suggested goals built from what was measured, so a goal is one tap. Defaults (therapist can edit any of them):
-// pain: short-term 2 points below baseline, long-term 2/10 or lower; ROM: long-term to the lower end of the normal range;
-// strength: short-term one grade up. ponytail: fixed default targets and weeks, tune the numbers here if clinicians disagree.
+// Suggested goals built from what was measured, so a goal is one tap. Rules reviewed by the clinical advisor 2026-12-19 (therapist can edit any goal):
+// pain from 4/10: short-term 2 points lower, long-term 2/10 (3/10 from 7/10 up); 3/10: long-term 1/10 only; 2/10 or lower: none.
+// ROM: long-term, the lowest of normal range, the other side and today + 40 degrees, in steps of 5, only when at least 10 degrees are missing.
+// Strength: short-term one grade up, never 4+ to 5. Only the treated side; a movement without a default activity gets no suggestion.
 function goalIdeas(p, d, regs, romKeys, mmtKeys) {
-  const acts = r => GOAL_ACTIVITIES[r] || [], out = [], now = (k, key) => { const [r, m, sd] = key.split('|'); return ((d[k + 'List'] || {})[r + '|' + m] || {})[sd]; };
-  const pain = goalBase(p, d, { meas: 'Pain' }), b = pain ? Math.min(parseFloat(pain[0]), d.vasNow ? parseFloat(d.vasNow) : 99) : NaN, a0 = acts(regs[0]); // targets sit below today's pain, not only below the first value
-  if (b >= 3) out.push({ type: 'STG', weeks: '3', act: a0[0], meas: 'Pain', x: String(Math.round(b) - 2) });
-  if (b > 0) out.push({ type: 'LTG', weeks: '6', act: a0[1] || a0[0], meas: 'Pain', x: String(Math.max(0, Math.min(2, Math.round(b) - 3))) });
-  const rom = romKeys.map(key => { const [r, m] = key.split('|'), f = { type: 'LTG', weeks: '6', meas: 'ROM', key }, base = goalBase(p, d, f), txt = ((ROM_NORMAL[r] || {})[m] || '').split('(')[0];
-    const nums = (txt.match(/\d+/g) || []).map(Number), goal = nums[0] === 0 ? nums[1] : nums[0], cur = base && unitKind(base[0], key) === 'n' ? Math.max(parseFloat(base[0]), parseFloat(now('rom', key)) || 0) : NaN;
-    return goal && !/cm|hyperext/.test((ROM_NORMAL[r] || {})[m]) && !lowerBetter(f, base) && cur < goal ? { ...f, act: acts(r)[0], x: String(goal), gap: cur / goal } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
-  const mmt = mmtKeys.map(key => { const [r, m] = key.split('|'), f = { type: 'STG', weeks: '3', meas: 'Strength', key }, base = goalBase(p, d, f), i = base && !isFree(m) ? Math.max(GRADES.indexOf(base[0].trim()), GRADES.indexOf((now('mmt', key) || '').trim())) : -1;
-    return i > 0 && i < GRADES.length - 1 ? { ...f, act: acts(r)[2] || acts(r)[0], x: GRADES[i + 1], gap: i } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
+  const out = [], val = (k, r, m, sd) => ((d[k + 'List'] || {})[r + '|' + m] || {})[sd], sides = sidesOf(p, d);
+  const mine = key => { const [r, , sd] = key.split('|'), want = { 'Rt.': 'R', 'Lt.': 'L' }[sides[r]]; return sd === 'V' || !want || sd === want; };
+  const act = (k, r, m) => ((GOAL_ACT[r] || {})[k] || {})[m], a0 = GOAL_ACTIVITIES[regs[0]] || [];
+  const pain = goalBase(p, d, { meas: 'Pain' }), b = pain ? Math.round(Math.min(parseFloat(pain[0]), d.vasNow ? parseFloat(d.vasNow) : 99)) : NaN; // below today's pain, not only below the first value
+  if (b >= 4) out.push({ type: 'STG', weeks: '3', act: a0[0], meas: 'Pain', x: String(b - 2) });
+  if (b >= 3) out.push({ type: 'LTG', weeks: '6', act: a0[1] || a0[0], meas: 'Pain', x: String(b >= 7 ? 3 : b === 3 ? 1 : Math.min(2, b - 3)) });
+  const rom = romKeys.filter(mine).map(key => { const [r, m, sd] = key.split('|'), f = { type: 'LTG', weeks: '6', meas: 'ROM', key }, base = goalBase(p, d, f), whole = (ROM_NORMAL[r] || {})[m] || '', txt = whole.split('(')[0];
+    if (!base || unitKind(base[0], key) !== 'n' || /cm/.test(txt) || /hyperext/.test(whole) || lowerBetter(f, base) || (r === 'Cervical' && m === 'Flexion')) return null; // cervical flexion: normal value under review
+    const nums = (txt.match(/\d+/g) || []).map(Number), normal = nums[0] === 0 ? nums[1] : nums[0], cur = Math.max(parseFloat(base[0]), parseFloat(val('rom', r, m, sd)) || 0);
+    const other = sides[r] !== 'Both' && sd !== 'V' ? parseFloat(val('rom', r, m, sd === 'R' ? 'L' : 'R')) : NaN, goal = Math.floor(Math.min(normal || 0, other > cur ? other : 999, cur + 40) / 5) * 5;
+    const a = /Shoulder\|(Flexion|Abduction)/.test(key) && goal < 140 ? 'put on a jacket' : key.startsWith('Knee|Flexion') && goal < 100 ? 'walk' : act('rom', r, m);
+    return a && goal - cur >= 10 ? { ...f, act: a, x: String(goal), gap: cur / goal } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
+  const mmt = mmtKeys.filter(mine).map(key => { const [r, m, sd] = key.split('|'), f = { type: 'STG', weeks: '3', meas: 'Strength', key }, base = goalBase(p, d, f), i = base && !isFree(m) ? Math.max(GRADES.indexOf(base[0].trim()), GRADES.indexOf((val('mmt', r, m, sd) || '').trim())) : -1;
+    return act('mmt', r, m) && i > 0 && i < GRADES.length - 2 ? { ...f, act: act('mmt', r, m), x: GRADES[i + 1], gap: i } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
   return [...out, ...rom, ...mmt].map(({ gap, ...f }) => f).filter(f => f.act && !goalError(p, d, f));
 }
 const goalReady = f => f.type && f.act && f.meas && f.weeks && (f.x || '').trim() && (f.meas === 'Pain' || (f.meas === 'Activity' ? f.unit && f.y : f.key));
