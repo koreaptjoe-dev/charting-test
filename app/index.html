@@ -201,6 +201,21 @@ function makeGoal(p, d, f) {
   const what = k === 'mmt' ? ' strength' : /lag/i.test(m) || lower ? '' : ' pain-free AROM';
   return 'Within ' + n + ' weeks, ' + sideName(r, m, sd) + what + (lower ? ' will decrease ' : ' will increase ') + from + 'to ' + (k === 'mmt' ? '' : lower ? '≤' : '≥') + withUnit(m, f.x.trim(), k) + none + ' to allow patient to ' + act + '.';
 }
+// Suggested goals built from what was measured, so a goal is one tap. Defaults (therapist can edit any of them):
+// pain: short-term 2 points below baseline, long-term 2/10 or lower; ROM: long-term to the lower end of the normal range;
+// strength: short-term one grade up. ponytail: fixed default targets and weeks, tune the numbers here if clinicians disagree.
+function goalIdeas(p, d, regs, romKeys, mmtKeys) {
+  const acts = r => GOAL_ACTIVITIES[r] || [], out = [], now = (k, key) => { const [r, m, sd] = key.split('|'); return ((d[k + 'List'] || {})[r + '|' + m] || {})[sd]; };
+  const pain = goalBase(p, d, { meas: 'Pain' }), b = pain ? Math.min(parseFloat(pain[0]), d.vasNow ? parseFloat(d.vasNow) : 99) : NaN, a0 = acts(regs[0]); // targets sit below today's pain, not only below the first value
+  if (b >= 3) out.push({ type: 'STG', weeks: '3', act: a0[0], meas: 'Pain', x: String(Math.round(b) - 2) });
+  if (b > 0) out.push({ type: 'LTG', weeks: '6', act: a0[1] || a0[0], meas: 'Pain', x: String(Math.max(0, Math.min(2, Math.round(b) - 3))) });
+  const rom = romKeys.map(key => { const [r, m] = key.split('|'), f = { type: 'LTG', weeks: '6', meas: 'ROM', key }, base = goalBase(p, d, f), txt = ((ROM_NORMAL[r] || {})[m] || '').split('(')[0];
+    const nums = (txt.match(/\d+/g) || []).map(Number), goal = nums[0] === 0 ? nums[1] : nums[0], cur = base && unitKind(base[0], key) === 'n' ? Math.max(parseFloat(base[0]), parseFloat(now('rom', key)) || 0) : NaN;
+    return goal && !/cm|hyperext/.test((ROM_NORMAL[r] || {})[m]) && !lowerBetter(f, base) && cur < goal ? { ...f, act: acts(r)[0], x: String(goal), gap: cur / goal } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
+  const mmt = mmtKeys.map(key => { const [r, m] = key.split('|'), f = { type: 'STG', weeks: '3', meas: 'Strength', key }, base = goalBase(p, d, f), i = base && !isFree(m) ? Math.max(GRADES.indexOf(base[0].trim()), GRADES.indexOf((now('mmt', key) || '').trim())) : -1;
+    return i > 0 && i < GRADES.length - 1 ? { ...f, act: acts(r)[2] || acts(r)[0], x: GRADES[i + 1], gap: i } : null; }).filter(Boolean).sort((x, y) => x.gap - y.gap).slice(0, 2);
+  return [...out, ...rom, ...mmt].map(({ gap, ...f }) => f).filter(f => f.act && !goalError(p, d, f));
+}
 const goalReady = f => f.type && f.act && f.meas && f.weeks && (f.x || '').trim() && (f.meas === 'Pain' || (f.meas === 'Activity' ? f.unit && f.y : f.key));
 // goals still open after today's taps
 const goalsOpen = (p, d, t) => goalsOf(p, d).filter(g => g.type === t && !goalClosed(g) && !(reassessing(p, d) && ['Met', 'Revised'].includes(goalTap(d, g).s))).length;
@@ -388,20 +403,26 @@ function entryView(p) {
   const gInput = (key, label) => { const el = h('input', { type: 'text', value: gf[key] || '', oninput: () => { gf[key] = el.value; save(); } }); return [h('label', {}, label), el]; };
   const measured = k => regs.flatMap(r => (REGIONS[r][k] || []).map(bare).filter(m => !/response|quality|level/.test(m)).flatMap(m => ['R', 'L', 'V'].filter(sd => (((d[k + 'List'] || {})[r + '|' + m] || {})[sd]) || ((((initialOf(p, d) || {})[k] || {})[r + '|' + m] || {})[sd])).map(sd => r + '|' + m + '|' + sd)));
   const keyLabel = k => { const [r, m, sd] = k.split('|'); return sideName(r, m, sd); };
-  const addGoal = () => { const err = goalError(p, d, gf); if (err) return alert(err);
-    d.goals = [...goals, { id: Date.now().toString(36), type: gf.type, meas: gf.meas, key: gf.meas === 'ROM' || gf.meas === 'Strength' ? gf.key : '', weeks: gf.weeks, set: day(p), f: { ...gf }, text: makeGoal(p, d, gf) }]; d.gf = {}; redraw(); };
+  const addGoal = (f = gf) => { const err = goalError(p, d, f); if (err) return alert(err);
+    d.goals = [...goals, { id: Date.now().toString(36), type: f.type, meas: f.meas, key: f.meas === 'ROM' || f.meas === 'Strength' ? f.key : '', weeks: f.weeks, set: day(p), f: { ...f }, text: makeGoal(p, d, f) }]; if (f === gf) d.gf = {}; redraw(); };
+  const full = openCount('STG') + openCount('LTG') >= GOAL_MAX, same = (g, f) => !goalClosed(g) && g.type === f.type && g.meas === f.meas && (g.key || '') === (f.key || '');
+  const ideas = re && !full ? goalIdeas(p, d, regs, measured('rom'), measured('mmt')).filter(f => !goals.some(g => same(g, f))) : [];
   const goalCard = !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
         h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
     : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, 'Goal · review today'),
       goalOld(p) && fold('gold', 'Previous goal (kept as written)', h('div', { className: 'prev' }, goalOld(p))),
-      finalGoals(p, d).filter(g => goalShown(p, g)).map(g => [h('div', { className: 'prev' }, goalLabel(g, goals) + ' (set ' + g.set + ', ' + g.weeks + ' weeks): ' + g.text + (goalClosed(g) && g.statusText ? '\n  ' + g.statusText : '')),
+      finalGoals(p, d).filter(g => goalShown(p, g)).map(g => [h('div', { className: 'prev' }, goalLabel(g, goals) + ' (set ' + g.set + '): ' + g.text + (goalClosed(g) && g.statusText ? '\n  ' + g.statusText : '')),
         dueIds.includes(g.id) && [chips(GOAL_STATUS, i => (gs[g.id] || {}).s === i, i => gs[g.id] = (gs[g.id] || {}).s === i ? {} : { s: i }),
           (gs[g.id] || {}).s === 'Not progressing' && [h('label', {}, 'Reason'), chips(GOAL_REASON, i => gs[g.id].reason === i, i => gs[g.id].reason = i)],
           (gs[g.id] || {}).s === 'Met' && h('p', { className: 'note' }, 'Goal met. Consider adding a new goal below.'),
           (gs[g.id] || {}).s === 'Revised' && h('p', { className: 'note' }, 'The old goal stays on record. Add the revised goal below.')],
-        newIds.includes(g.id) && h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove this goal')]),
-      fold('gadd', 'Add goal · ' + GOAL_MIN + ' to ' + GOAL_MAX + ' in total · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term',
+        newIds.includes(g.id) && h('div', { className: 'chips' }, h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove'),
+          g.f && h('button', { onclick: () => { d.gf = { ...g.f }; d.goals = goals.filter(x => x.id !== g.id); openFolds.add('gadd'); redraw(); } }, 'Edit'))]),
+      h('p', { className: 'note' }, GOAL_MIN + ' to ' + GOAL_MAX + ' goals in total · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term'),
+      ideas.length ? [h('label', {}, 'Suggested from today\u2019s findings · tap to add'), ideas.map(f => h('button', { style: 'display:block;width:100%;text-align:left;margin:6px 0;white-space:normal', onclick: () => addGoal(f) }, f.type + ' · ' + makeGoal(p, d, f)))]
+        : !full && h('p', { className: 'note' }, 'Enter VAS, ROM or MMT above to get suggested goals.'),
+      fold('gadd', 'Make my own goal',
         h('label', {}, 'Type'), chips(['STG', 'LTG'].filter(() => openCount('STG') + openCount('LTG') < GOAL_MAX), i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
         gf.type && [h('label', {}, 'Time frame (weeks)'), single(gf, 'weeks', GOAL_WEEKS[gf.type])],
         h('label', {}, 'Activity'), single(gf, 'act', uniq(regs.flatMap(r => GOAL_ACTIVITIES[r] || []))),
@@ -412,7 +433,7 @@ function entryView(p) {
             gInput('x', k === 'rom' ? 'Target (number only = degrees)' : 'Target (grade, e.g. 4+)')] : h('p', { className: 'note' }, 'Measure ' + (k === 'rom' ? 'ROM' : 'MMT') + ' above first, or enter first-assessment values.'); })(gf.meas === 'ROM' ? 'rom' : 'mmt'),
         gf.meas === 'Activity' && [gInput('x', 'Target amount (number)'), h('label', {}, 'Unit'), single(gf, 'unit', ['min', 'reps', 'kg', 'm']),
           h('label', {}, 'With pain at or below'), single(gf, 'y', [...Array(11).keys()].map(String), 'vas'), gInput('base', 'Baseline, only if it was measured (optional)')],
-        h('button', { onclick: addGoal }, 'Add this goal')));
+        h('button', { onclick: () => addGoal() }, 'Add this goal')));
 
   // --- Plan ---
   const groups = txGroups(regs), lastTx = P.txList || [];
