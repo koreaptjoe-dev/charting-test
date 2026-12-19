@@ -142,7 +142,7 @@ const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
 const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
 const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
 // ---- Goals (owner, 2026-12-19): up to 3 short-term + 3 long-term, measurable, status tapped on every reassessment day ----
-const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_MIN = 3, GOAL_MAX = 4, GOAL_LIMIT = 2000; // owner 2026-12-19: 3 to 4 open goals of each type; a met goal is replaced by a new one // EMR field limit
+const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_MIN = 3, GOAL_MAX = 4, GOAL_LIMIT = 2000; // owner 2026-12-19: 3 to 4 open goals in total, short- and long-term together; a met goal is replaced by a new one // EMR field limit
 const GOAL_STATUS = ['Met', 'Progressing', 'Not progressing', 'Revised'], GOAL_REASON = ['flare-up', 'missed sessions', 'HEP not done', 'plateau'];
 const day = p => new Date(p.checkIn).toLocaleDateString('en-GB'); // the visit date, not the day the app happens to be open
 const goalsOf = (p, d) => d.goals || (p.prev && p.prev.goals) || [];
@@ -255,7 +255,7 @@ function missing(p) {
   if (!progressOf(p, d)) m.push('assessment');
   if (reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
-    if (d.outlook !== OUTLOOK[2] && !['STG', 'LTG'].every(t => goalsOpen(p, d, t) >= GOAL_MIN)) { LABEL.goalNew = 'Goal: ' + GOAL_MIN + ' open short-term and ' + GOAL_MIN + ' open long-term goals (now ' + goalsOpen(p, d, 'STG') + ' and ' + goalsOpen(p, d, 'LTG') + ')'; m.push('goalNew'); }
+    if (d.outlook !== OUTLOOK[2] && !(goalsOpen(p, d, 'STG') && goalsOpen(p, d, 'LTG') && goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG') >= GOAL_MIN)) { LABEL.goalNew = 'Goal: ' + GOAL_MIN + ' to ' + GOAL_MAX + ' open goals in total, at least one short-term and one long-term (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
     if (goalText(p, d).length > GOAL_LIMIT) { LABEL.goalLong = 'Goal text is ' + goalText(p, d).length + ' characters (EMR limit ' + GOAL_LIMIT + '): shorten or remove a goal'; m.push('goalLong'); }
     // a goal made today is checked again: a measurement corrected afterwards can make its target wrong
     const old = ((p.prev && p.prev.goals) || []).map(g => g.id), bad = goalsOf(p, d).find(g => !old.includes(g.id) && g.f && goalError(p, d, g.f));
@@ -400,8 +400,8 @@ function entryView(p) {
           (gs[g.id] || {}).s === 'Met' && h('p', { className: 'note' }, 'Goal met. Consider adding a new goal below.'),
           (gs[g.id] || {}).s === 'Revised' && h('p', { className: 'note' }, 'The old goal stays on record. Add the revised goal below.')],
         newIds.includes(g.id) && h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove this goal')]),
-      fold('gadd', 'Add goal · ' + GOAL_MIN + ' to ' + GOAL_MAX + ' each · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term',
-        h('label', {}, 'Type'), chips(['STG', 'LTG'].filter(t => openCount(t) < GOAL_MAX), i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
+      fold('gadd', 'Add goal · ' + GOAL_MIN + ' to ' + GOAL_MAX + ' in total · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term',
+        h('label', {}, 'Type'), chips(['STG', 'LTG'].filter(() => openCount('STG') + openCount('LTG') < GOAL_MAX), i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
         gf.type && [h('label', {}, 'Time frame (weeks)'), single(gf, 'weeks', GOAL_WEEKS[gf.type])],
         h('label', {}, 'Activity'), single(gf, 'act', uniq(regs.flatMap(r => GOAL_ACTIVITIES[r] || []))),
         h('label', {}, 'Measure'), chips(['Pain', 'ROM', 'Strength', 'Activity'], i => gf.meas === i, i => { gf.meas = gf.meas === i ? '' : i; gf.key = ''; gf.x = ''; }),
