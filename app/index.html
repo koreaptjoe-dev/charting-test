@@ -285,7 +285,8 @@ function entryView(p) {
   ];
   const plan = planOf(p, d);
   const planEl = h('textarea', { value: plan, autocapitalize: 'sentences', oninput: () => { d.plan = planEl.value; save(); refresh(); } });
-  const nextBox = chips(NEXT_PLAN, i => plan.includes(i), i => d.plan = plan.includes(i) ? plan.replace(i, '').replace(/\s+/g, ' ').trim() : (plan + ' ' + i).trim());
+  // Adding or removing a sentence is a change, so the "reviewed, no change" mark is dropped.
+  const nextBox = chips(NEXT_PLAN, i => plan.includes(i), i => { const base = plan.replace(' (reviewed, no change)', ''); d.plan = base.includes(i) ? base.replace(i, '').replace(/\s+/g, ' ').trim() : (base + ' ' + i).trim(); });
 
   refresh();
   return [
