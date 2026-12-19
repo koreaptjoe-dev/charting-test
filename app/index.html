@@ -165,7 +165,11 @@ const goalShown = (p, g) => !((p.prev && p.prev.goals) || []).some(o => o.id ===
 const goalOld = p => (p.prev && (p.prev.goalOld || (!(p.prev.goals || []).length && p.prev.goal))) || '';
 function goalText(p, d) {
   const goals = finalGoals(p, d); if (!goals.length) return (p.prev && p.prev.goal) || '';
-  const text = ['STG', 'LTG'].flatMap(t => goals.filter(g => g.type === t && goalShown(p, g))).map(g => goalLabel(g, goals) + ' (set ' + g.set + ', ' + g.weeks + ' weeks): ' + g.text + (g.statusText ? '\n  ' + g.statusText : '')).join('\n');
+  // the sentence already says "Within n weeks", so the header carries only the set date
+  const build = short => ['STG', 'LTG'].flatMap(t => goals.filter(g => g.type === t && goalShown(p, g))).map(g => goalLabel(g, goals) + ' (set ' + g.set + '): ' +
+    (short && goalClosed(g) && g.statusText ? g.statusText : g.text + (g.statusText ? '\n  ' + g.statusText : ''))).join('\n');
+  // over the EMR limit: a goal closed today keeps only its status line (its full sentence is in the earlier charts)
+  const text = build(false).length <= GOAL_LIMIT ? build(false) : build(true);
   // the original wording goes along once, on the day of conversion, and only if it fits
   const old = !((p.prev && p.prev.goals) || []).length && goalOld(p) ? '\nPrevious goal: ' + goalOld(p) : '';
   return (text + old).length <= GOAL_LIMIT ? text + old : text;
@@ -252,6 +256,7 @@ function missing(p) {
   if (reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
     if (d.outlook !== OUTLOOK[2] && !['STG', 'LTG'].every(t => goalsOpen(p, d, t) >= GOAL_MIN)) { LABEL.goalNew = 'Goal: ' + GOAL_MIN + ' open short-term and ' + GOAL_MIN + ' open long-term goals (now ' + goalsOpen(p, d, 'STG') + ' and ' + goalsOpen(p, d, 'LTG') + ')'; m.push('goalNew'); }
+    if (goalText(p, d).length > GOAL_LIMIT) { LABEL.goalLong = 'Goal text is ' + goalText(p, d).length + ' characters (EMR limit ' + GOAL_LIMIT + '): shorten or remove a goal'; m.push('goalLong'); }
     // a goal made today is checked again: a measurement corrected afterwards can make its target wrong
     const old = ((p.prev && p.prev.goals) || []).map(g => g.id), bad = goalsOf(p, d).find(g => !old.includes(g.id) && g.f && goalError(p, d, g.f));
     if (bad) { LABEL.goalFix = 'Goal ' + goalLabel(bad, goalsOf(p, d)) + ': ' + goalError(p, d, bad.f) + ' Remove it and add it again'; m.push('goalFix'); }
@@ -302,7 +307,7 @@ function entryView(p) {
   const done = h('button', { className: 'primary', onclick: () => location.hash = '' });
   const refresh = () => {
     const m = missing(p), c = chart(p, d);
-    stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.') + (c.goal.length > GOAL_LIMIT ? ' Warning: Goal text is ' + c.goal.length + ' characters; the EMR field holds ' + GOAL_LIMIT + '.' : '');
+    stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.');
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
     preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal]]
