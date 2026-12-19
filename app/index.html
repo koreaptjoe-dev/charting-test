@@ -117,7 +117,8 @@ const pairs = (a, b, fmt) => Object.keys(a || {}).flatMap(k => ['R', 'L', 'V'].f
 const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
 function assessText(p, d) {
   const re = reassessing(p, d), now = d.vasNow, last = vasNow(p.prev && p.prev.vas), init = initialOf(p, d);
-  const resp = (d.resp || []).filter(r => RESPONSE.includes(r) && (re || r !== ROM_RESPONSE)), // a removed button saved in an old draft never reaches the chart def = d.deficit || [], act = d.act || [];
+  // a removed button saved in an old draft never reaches the chart
+  const resp = (d.resp || []).filter(r => RESPONSE.includes(r) && (re || r !== ROM_RESPONSE)), def = d.deficit || [], act = d.act || [];
   const since = re && init ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, deg), ...pairs(init.mmt, d.mmtList, v => v + '/5')].filter(Boolean) : [];
   return [since.length && 'Since initial evaluation (' + init.date + '): ' + since.join('; ') + '.',
     d.progress && (re ? 'Overall: ' : 'Compared with last visit: ') + d.progress.toLowerCase() + '.',
