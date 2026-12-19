@@ -46,7 +46,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261219d"></script>
+<script src="data.js?v=20261219e"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -110,19 +110,22 @@ function objectiveText(p, d) {
 }
 // Assessment (advisor review 2026-12-19). Numbers are copied only when both values exist; nothing is estimated.
 const regPhrase = (p, d) => { const sd = sidesOf(p, d); return regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and '); };
-const vasNow = s => ((s || '').match(/Now (\d+(?:\.\d+)?)\/10/) || (s || '').match(/^(\d+(?:\.\d+)?)\/10$/) || [])[1];
+const vasNow = s => ((s || '').match(/Now (\d+(?:\.\d+)?)\/10/) || (s || '').trim().match(/^(\d+(?:\.\d+)?)(?:\/10)?$/) || [])[1]; // '7' and '7/10' both count
 const initialOf = (p, d) => (p.prev && p.prev.initial) || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null);
-const deg = v => /^[\d.]+$/.test(v) ? v + '°' : v;
-const pairs = (a, b, fmt) => Object.keys(a || {}).flatMap(k => ['R', 'L', 'V'].filter(sd => a[k][sd] && ((b || {})[k] || {})[sd]).map(sd => k.replace('|', ' ') + (sd === 'V' ? ' ' : ' ' + sd + ' ') + fmt(a[k][sd]) + ' → ' + fmt(b[k][sd])));
+// Unit for a copied value: typed text stays as typed; a name that carries its own unit (kg, count, s) gets none; the lunge is in cm.
+const withUnit = (name, v, key) => !/^[\d.+-]+$/.test(v) || isFree(name) ? v : /lunge/.test(name) ? v + ' cm' : v + (key === 'rom' ? '°' : '/5');
+const actOf = (p, d) => (d.act || []).filter(a => regionsOf(p, d).some(r => (ACTIVITIES[r] || []).includes(a))); // a choice left over from another region is ignored
+const pairs = (a, b, key, regs) => Object.keys(a || {}).filter(k => regs.includes(k.split('|')[0])).flatMap(k => ['R', 'L', 'V'].filter(sd => a[k][sd] && ((b || {})[k] || {})[sd]).map(sd => k.replace('|', ' ') + (sd === 'V' ? ' ' : ' ' + sd + ' ') + withUnit(k.split('|')[1], a[k][sd], key) + ' → ' + withUnit(k.split('|')[1], b[k][sd], key)));
 const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
 function assessText(p, d) {
   const re = reassessing(p, d), now = d.vasNow, last = vasNow(p.prev && p.prev.vas), init = initialOf(p, d);
   // a removed button saved in an old draft never reaches the chart
-  const resp = (d.resp || []).filter(r => RESPONSE.includes(r) && (re || r !== ROM_RESPONSE)), def = d.deficit || [], act = d.act || [];
-  const since = re && init ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, deg), ...pairs(init.mmt, d.mmtList, v => v + '/5')].filter(Boolean) : [];
+  const resp = (d.resp || []).filter(r => RESPONSE.includes(r) && (re || r !== ROM_RESPONSE)), def = d.deficit || [], act = actOf(p, d), regs = regionsOf(p, d);
+  const since = re && init ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, 'rom', regs), ...pairs(init.mmt, d.mmtList, 'mmt', regs)].filter(Boolean) : [];
+  const overall = re && init; // the long comparison is only written when first-assessment values exist
   return [since.length && 'Since initial evaluation (' + init.date + '): ' + since.join('; ') + '.',
-    d.progress && (re ? 'Overall: ' : 'Compared with last visit: ') + d.progress.toLowerCase() + '.',
-    !re && last && now && 'Pain now ' + last + '/10 → ' + now + '/10.',
+    d.progress && (overall ? 'Overall: ' : 'Compared with last visit: ') + d.progress.toLowerCase() + '.',
+    !overall && last && now && 'Pain now ' + last + '/10 → ' + now + '/10.',
     resp.length && 'Response to treatment: ' + resp.map(lc).join(', ') + '.',
     def.length && act.length && 'Remaining ' + regPhrase(p, d) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
     re && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', re && d.outlook, (d.assessment || '').trim()].filter(Boolean).join(' ');
@@ -178,7 +181,7 @@ function missing(p) {
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
   if (!d.progress) m.push('assessment');
-  if (!(d.deficit || []).length || !(d.act || []).length) m.push('deficit');
+  if (!(d.deficit || []).length || !actOf(p, d).length) m.push('deficit');
   if (reassessing(p, d) && (!d.skilled || !d.outlook)) m.push('skilled');
   if (reassessing(p, d)) {
     if (!romText(p, d)) m.push('rom');
@@ -280,7 +283,7 @@ function entryView(p) {
       P.lastObjective && fold('lastobj', 'Last reassessment', lastObj),
       P.lastFind && h('button', { onclick: () => { d.find = { ...P.lastFind }; redraw(); } }, 'Start from last findings, then change'),
       h('label', {}, 'Findings · tap what you saw today'), findBox, field('findOther', 'Other findings'),
-      h('label', {}, 'ROM and measures (pain-free active)'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
+      h('label', {}, 'ROM and measures (pain-free active)'), h('p', { className: 'note' }, 'A bare number is read as degrees. Type the unit for anything else, e.g. 20 cm.'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
       h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt'), field('mmt', 'Other MMT'),
       h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'),
       due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
@@ -321,10 +324,10 @@ function entryView(p) {
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l]), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
     objective,
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, 'Progress since last visit (your judgement)'), single(d, 'progress', PROGRESS),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), single(d, 'progress', PROGRESS),
       fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE.filter(r => re || r !== ROM_RESPONSE))),
       fold('adef', 'Remaining deficit (pick 1-2)' + count((d.deficit || []).length), multi(d, 'deficit', DEFICITS)),
-      fold('aact', 'Makes this activity difficult (pick 1-2)' + count((d.act || []).length), multi(d, 'act', uniq(regs.flatMap(r => ACTIVITIES[r] || [])))),
+      fold('aact', 'Makes this activity difficult (pick 1-2)' + count(actOf(p, d).length), chips(uniq(regs.flatMap(r => ACTIVITIES[r] || [])), i => actOf(p, d).includes(i), i => { d.act = actOf(p, d); flip(d.act, i); })),
       re && [fold('askill', 'Why skilled physiotherapy is needed (pick 1)' + (d.skilled ? ' · 1' : ''), single(d, 'skilled', SKILLED)), fold('aout', 'Outlook (pick 1)' + (d.outlook ? ' · 1' : ''), single(d, 'outlook', OUTLOOK))],
       field('assessment', 'Assessment note (optional)', true)),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today' + (regs.length ? ' · ' + regs.join(', ') : '')), txBox,

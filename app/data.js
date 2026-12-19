@@ -101,7 +101,7 @@ const CHANGE_TEXT = { 'Improved': 'improvement', 'Slightly improved': 'slight im
 const RESPONSE = ['Pain decreased after treatment', 'ROM improved after treatment', 'Muscle tension decreased after treatment', 'Movement quality improved with cueing',
   'Less pain with the same movement', 'Mild soreness during exercise, settled after rest', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)'];
 const ROM_RESPONSE = 'ROM improved after treatment'; // offered only on a day ROM was measured
-const DEFICITS = ['pain', 'ROM deficit', 'strength deficit', 'motor control deficit', 'reduced flexibility', 'joint hypomobility', 'balance deficit'];
+const DEFICITS = ['pain', 'ROM deficit', 'strength deficit', 'motor control deficit', 'flexibility deficit', 'joint hypomobility', 'balance deficit'];
 const ACTIVITIES = {
   'Cervical': ['turning the head to check the blind spot while driving', 'working at a computer', 'sleeping through the night', 'reading or using a phone', 'lifting and carrying groceries'],
   'Shoulder': ['reaching an overhead shelf', 'washing or combing hair', 'putting on a jacket', 'reaching behind the back', 'lifting and carrying groceries', 'sleeping on the affected side', 'gym pressing exercises'],
