@@ -97,9 +97,23 @@ const CHANGE_TEXT = { 'Improved': 'improvement', 'Slightly improved': 'slight im
   'Flared up, then settled': 'a temporary flare-up that has since settled' };
 
 // Assessment: the therapist's taps only. The app never infers improvement from the numbers.
-const RESPONSE = ['Tolerated treatment well', 'Pain decreased after treatment', 'ROM improved after treatment', 'Muscle tension decreased after treatment',
-  'Movement quality improved with cueing', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)'];
-const NEEDS = ['persistent pain limiting function', 'ROM deficit', 'strength deficit', 'impaired motor control', 'reduced flexibility', 'joint hypomobility', 'functional limitation (ADL / work)', 'return to sport'];
+// Assessment lists (clinical advisor review 2026-12-19, owner approved). "Tolerated treatment well" was removed on purpose.
+const RESPONSE = ['Pain decreased after treatment', 'ROM improved after treatment', 'Muscle tension decreased after treatment', 'Movement quality improved with cueing',
+  'Less pain with the same movement', 'Mild soreness during exercise, settled after rest', 'No change immediately after treatment', 'Symptoms increased during treatment (session modified)'];
+const ROM_RESPONSE = 'ROM improved after treatment'; // offered only on a day ROM was measured
+const DEFICITS = ['pain', 'ROM deficit', 'strength deficit', 'motor control deficit', 'reduced flexibility', 'joint hypomobility', 'balance deficit'];
+const ACTIVITIES = {
+  'Cervical': ['turning the head to check the blind spot while driving', 'working at a computer', 'sleeping through the night', 'reading or using a phone', 'lifting and carrying groceries'],
+  'Shoulder': ['reaching an overhead shelf', 'washing or combing hair', 'putting on a jacket', 'reaching behind the back', 'lifting and carrying groceries', 'sleeping on the affected side', 'gym pressing exercises'],
+  'Elbow': ['gripping and lifting a bag', 'opening a jar or door', 'typing or using a mouse', 'lifting a pan', 'racquet sport or gym training'],
+  'Wrist/Hand': ['typing', 'opening a jar', 'pushing up from a chair', 'preparing meals', 'carrying a bag'],
+  'Lumbar': ['sitting at work', 'standing', 'bending to pick up an object from the floor', 'lifting from the floor', 'walking', 'housework', 'prayer positions'],
+  'Hip': ['walking', 'climbing stairs', 'putting on shoes and socks', 'rising from a chair', 'squatting', 'standing on one leg'],
+  'Knee': ['climbing and descending stairs', 'squatting', 'rising from a chair', 'walking', 'kneeling or praying', 'running'],
+  'Ankle/Foot': ['walking on uneven ground', 'climbing stairs', 'standing at work', 'the first steps in the morning', 'running'],
+};
+const SKILLED = ['manual techniques adjusted to symptom response', 'exercise progression based on reassessment findings', 'correction of compensatory movement during exercise', 'graded loading for return to work or sport'];
+const OUTLOOK = ['Further improvement is expected within the goal period.', 'Progress has slowed; treatment plan modified.', 'Goals nearly met; discharge planning started.'];
 
 // Plan extras. Education phrases are shortened from the template's Education sheet.
 const EDUCATION = ['Posture education (sitting / standing)', 'HEP reviewed for correct technique', 'HEP updated', 'Self-stretching instruction', 'Self-mobilization / self-release instruction',

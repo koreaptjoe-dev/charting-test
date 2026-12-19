@@ -45,12 +45,13 @@
 </head>
 <body>
 <main id="app"></main>
-<script src="data.js"></script>
+<!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
+<script src="data.js?v=20261219d"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const LABEL = { regions: 'Body region', side: 'Side (Rt. / Lt. / Both)', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+const LABEL = { regions: 'Body region', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
   planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
@@ -83,7 +84,7 @@ function planText(p, d) {
   return [...lines.filter(Boolean).map((t, n) => (n + 1) + '. ' + t), next && 'Next plan: ' + next].filter(Boolean).join('\n');
 }
 function subjText(p, d) {
-  const s = d.subj || {}, sd = sidesOf(p, d), regs = regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and ');
+  const s = d.subj || {}, regs = regPhrase(p, d);
   return [s.change && 'The patient reported ' + CHANGE_TEXT[s.change] + (regs ? ' in the ' + regs + ' region' : '') + ' since the last session.',
     ...SUBJ_GROUPS.slice(1).map(([k, , pre]) => { const v = [].concat(s[k] || []); return v.length ? pre + ': ' + v.map(lc).join(', ') + '.' : ''; }),
     (d.subjective || '').trim()].filter(Boolean).join(' ');
@@ -107,14 +108,29 @@ function objectiveText(p, d) {
   const rom = romText(p, d), mmt = mmtText(p, d), tests = testsText(p, d);
   return [...findText(regionsOf(p, d), d.find), (d.findOther || '').trim(), rom && 'ROM (pain-free active): ' + rom, mmt && 'MMT: ' + mmt, tests && 'Special tests: ' + tests + '.'].filter(Boolean).join('\n');
 }
-const assessText = d => [d.progress && 'Progress since last visit: ' + d.progress.toLowerCase() + '.',
-  (d.resp || []).length && 'Response to treatment: ' + d.resp.map(lc).join(', ') + '.',
-  (d.needs || []).length && 'Continued skilled physiotherapy is required to address: ' + d.needs.join(', ') + '.', (d.assessment || '').trim()].filter(Boolean).join(' ');
+// Assessment (advisor review 2026-12-19). Numbers are copied only when both values exist; nothing is estimated.
+const regPhrase = (p, d) => { const sd = sidesOf(p, d); return regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and '); };
+const vasNow = s => ((s || '').match(/Now (\d+(?:\.\d+)?)\/10/) || (s || '').match(/^(\d+(?:\.\d+)?)\/10$/) || [])[1];
+const initialOf = (p, d) => (p.prev && p.prev.initial) || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null);
+const deg = v => /^[\d.]+$/.test(v) ? v + '°' : v;
+const pairs = (a, b, fmt) => Object.keys(a || {}).flatMap(k => ['R', 'L', 'V'].filter(sd => a[k][sd] && ((b || {})[k] || {})[sd]).map(sd => k.replace('|', ' ') + (sd === 'V' ? ' ' : ' ' + sd + ' ') + fmt(a[k][sd]) + ' → ' + fmt(b[k][sd])));
+const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+function assessText(p, d) {
+  const re = reassessing(p, d), now = d.vasNow, last = vasNow(p.prev && p.prev.vas), init = initialOf(p, d);
+  const resp = (d.resp || []).filter(r => re || r !== ROM_RESPONSE), def = d.deficit || [], act = d.act || [];
+  const since = re && init ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, deg), ...pairs(init.mmt, d.mmtList, v => v + '/5')].filter(Boolean) : [];
+  return [since.length && 'Since initial evaluation (' + init.date + '): ' + since.join('; ') + '.',
+    d.progress && (re ? 'Overall: ' : 'Compared with last visit: ') + d.progress.toLowerCase() + '.',
+    !re && last && now && 'Pain now ' + last + '/10 → ' + now + '/10.',
+    resp.length && 'Response to treatment: ' + resp.map(lc).join(', ') + '.',
+    def.length && act.length && 'Remaining ' + regPhrase(p, d) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
+    re && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', re && d.outlook, (d.assessment || '').trim()].filter(Boolean).join(' ');
+}
 // VAS in three parts (owner, 2026-12-19). "Now" is required; minimum and maximum are since the last visit.
 const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
 const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
 const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
-const chart = (p, d) => ({ vas: vasText(d), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(d), plan: planText(p, d) });
+const chart = (p, d) => ({ vas: vasText(d), subjective: subjText(p, d), objective: objectiveText(p, d), assessment: assessText(p, d), plan: planText(p, d) });
 
 const demo = () => {
   const today = new Date(); today.setHours(9, 30, 0, 0);
@@ -161,6 +177,8 @@ function missing(p) {
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
   if (!d.progress) m.push('assessment');
+  if (!(d.deficit || []).length || !(d.act || []).length) m.push('deficit');
+  if (reassessing(p, d) && (!d.skilled || !d.outlook)) m.push('skilled');
   if (reassessing(p, d)) {
     if (!romText(p, d)) m.push('rom');
     if (testRows(p, d).some(t => !t.side || !t.result)) m.push('testsIncomplete');
@@ -303,8 +321,10 @@ function entryView(p) {
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
     objective,
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, 'Progress since last visit (your judgement)'), single(d, 'progress', PROGRESS),
-      fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE)),
-      fold('aneed', 'Still needs skilled physiotherapy for' + count((d.needs || []).length), multi(d, 'needs', NEEDS)),
+      fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE.filter(r => re || r !== ROM_RESPONSE))),
+      fold('adef', 'Remaining deficit (pick 1-2)' + count((d.deficit || []).length), multi(d, 'deficit', DEFICITS)),
+      fold('aact', 'Makes this activity difficult (pick 1-2)' + count((d.act || []).length), multi(d, 'act', uniq(regs.flatMap(r => ACTIVITIES[r] || [])))),
+      re && [fold('askill', 'Why skilled physiotherapy is needed (pick 1)' + (d.skilled ? ' · 1' : ''), single(d, 'skilled', SKILLED)), fold('aout', 'Outlook (pick 1)' + (d.outlook ? ' · 1' : ''), single(d, 'outlook', OUTLOOK))],
       field('assessment', 'Assessment note (optional)', true)),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today' + (regs.length ? ' · ' + regs.join(', ') : '')), txBox,
       fold('edu', 'Education / HEP' + count((d.edu || []).length), multi(d, 'edu', EDUCATION)), field('tx', 'Treatment details / other', true),
@@ -336,7 +356,7 @@ async function sync() {
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
           complaints: P.complaints, goal: P.goal, txList: d.txList || [], reassessed: re,
-          initial: P.initial || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null),
+          initial: initialOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
           lastFind: re ? d.find : P.lastFind, testList: re ? testRows(p, d) : P.testList }; }) }) });
