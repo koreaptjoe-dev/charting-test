@@ -329,7 +329,7 @@ function status(p) {
   const d = state.drafts[p.pin];
   if (!d || !Object.values(d).some(v => v && (typeof v !== 'object' || Object.keys(v).length))) return ['Not started', ''];
   const m = missing(p);
-  return m.length ? [LABEL[m[0]] + ' missing', 'warn'] : ['Ready', 'ok'];
+  return m.length ? [m.length === 1 && LABEL[m[0]].length < 28 ? LABEL[m[0]] + ' missing' : m.length + ' items missing', 'warn'] : ['Ready', 'ok'];
 }
 const hoursLeft = p => Math.floor((p.checkIn + 48 * 36e5 - Date.now()) / 36e5);
 const time = p => new Date(p.checkIn).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -376,6 +376,12 @@ function entryView(p) {
   const multi = (obj, key, items, cls) => chips(items, i => (obj[key] || []).includes(i), i => flip(obj[key] || (obj[key] = []), i), cls);
   const single = (obj, key, items, cls) => chips(items, i => obj[key] === i, i => obj[key] = obj[key] === i ? '' : i, cls);
   const count = n => n ? ' · ' + n : '';
+  const fGet = a => (d.funcList || []).find(x => x.act === a) || {}, fSet = (a, k, v) => { const fl = d.funcList || (d.funcList = []); let x = fl.find(x => x.act === a); if (!x) fl.push(x = { act: a, unit: funcUnit(regs, a), amt: '', pain: '' }); x[k] = v; save(); }; // reads the list at call time: typing does not re-render
+  const funcActs = uniq(regs.flatMap(r => Object.keys(FUNC_UNIT[r] || {})));
+  const funcBox = funcActs.length ? fold('func', 'Function today · what the patient can do now (optional)' + count(funcRows(d).length), h('p', { className: 'note' }, 'Only what the patient reported or did today: amount and the pain at that amount. Gives activity goals below.'),
+    funcActs.map(a => h('div', { className: 'trow' }, h('span', {}, a + ' (' + funcUnit(regs, a) + ')'),
+      h('input', { type: 'text', inputMode: 'decimal', value: fGet(a).amt || '', ariaLabel: a + ' amount', oninput: e => fSet(a, 'amt', e.target.value.trim()), onchange: redraw }),
+      h('b', {}, 'pain'), h('select', { ariaLabel: a + ' pain', onchange: e => { fSet(a, 'pain', e.target.value); redraw(); } }, ['', ...Array(11).keys()].map(v => h('option', { value: String(v), selected: String(v) === String(fGet(a).pain ?? '') }, v === '' ? '–' : String(v))))))) : null;
 
 
   // --- Subjective ---
@@ -420,7 +426,7 @@ function entryView(p) {
       h('label', {}, 'Findings · tap what you saw today'), findBox, field('findOther', 'Other findings'),
       h('label', {}, 'ROM and measures (pain-free active)'), h('p', { className: 'note' }, 'A bare number is read as degrees. Type the unit for anything else, e.g. 20 cm.'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
       h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt'), field('mmt', 'Other MMT'),
-      h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'),
+      h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'), funcBox,
       due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
     : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
       p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
@@ -443,16 +449,11 @@ function entryView(p) {
   const keyLabel = k => { const [r, m, sd] = k.split('|'); return sideName(r, m, sd); };
   const addGoal = (f = gf) => { const fs = [].concat(f), err = fs.map(x => goalError(p, d, x)).find(Boolean); if (err) return alert(err);
     d.goals = [...goals, ...fs.map((x, i) => ({ id: (Date.now() + i).toString(36), type: x.type, meas: x.meas, key: x.meas === 'ROM' || x.meas === 'Strength' ? x.key : '', weeks: x.weeks, set: day(p), f: { ...x }, text: makeGoal(p, d, x) }))]; if (f === gf) d.gf = {}; redraw(); };
-  const fGet = a => (d.funcList || []).find(x => x.act === a) || {}, fSet = (a, k, v) => { const fl = d.funcList || (d.funcList = []); let x = fl.find(x => x.act === a); if (!x) fl.push(x = { act: a, unit: funcUnit(regs, a), amt: '', pain: '' }); x[k] = v; save(); }; // reads the list at call time: typing does not re-render
-  const funcActs = uniq(regs.flatMap(r => Object.keys(FUNC_UNIT[r] || {})));
-  const funcBox = funcActs.length ? fold('func', 'Function today (optional)' + count(funcRows(d).length), h('p', { className: 'note' }, 'Only what the patient reported or did today: amount and the pain at that amount. This gives activity goals.'),
-    funcActs.map(a => h('div', { className: 'trow' }, h('span', {}, a + ' (' + funcUnit(regs, a) + ')'),
-      h('input', { type: 'text', inputMode: 'decimal', value: fGet(a).amt || '', ariaLabel: a + ' amount', oninput: e => fSet(a, 'amt', e.target.value.trim()), onchange: redraw }),
-      h('b', {}, 'pain'), h('select', { ariaLabel: a + ' pain', onchange: e => { fSet(a, 'pain', e.target.value); redraw(); } }, ['', ...Array(11).keys()].map(v => h('option', { value: String(v), selected: String(v) === String(fGet(a).pain ?? '') }, v === '' ? '–' : String(v))))))) : null;
   const same = (g, f) => !goalClosed(g) && g.type === f.type && g.meas === f.meas && (g.key || '') === (f.key || '') && (f.meas !== 'Activity' || (g.f || {}).act === f.act);
   const ideas = re ? goalIdeas(p, d, regs, measured('rom'), measured('mmt')).filter(f => !goals.some(g => same(g, f))) : [];
   // a short-term and a long-term goal for the same problem are shown and added together
   const pairKey = f => f.meas + '|' + (f.key || '') + '|' + (f.meas === 'Activity' ? f.act : ''), ideaPairs = uniq(ideas.map(pairKey)).map(k => ideas.filter(f => pairKey(f) === k));
+  const need = d.fewDeficits ? 1 : GOAL_EACH, short = d.fewDeficits || openCount('STG') < need || openCount('LTG') < need;
   const goalCard = !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
         h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
@@ -465,11 +466,12 @@ function entryView(p) {
           (gs[g.id] || {}).s === 'Revised' && h('p', { className: 'note' }, 'The old goal stays on record. Add the revised goal below.')],
         newIds.includes(g.id) && h('div', { className: 'chips' }, h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove'),
           g.f && h('button', { onclick: () => { d.gf = { ...g.f }; d.goals = goals.filter(x => x.id !== g.id); openFolds.add('gadd'); redraw(); } }, 'Edit'))]),
-      h('p', { className: 'note' }, 'At least ' + (d.fewDeficits ? 1 : GOAL_EACH) + ' short-term and ' + (d.fewDeficits ? 1 : GOAL_EACH) + ' long-term · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term'),
-      h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: !!d.fewDeficits, onchange: e => { d.fewDeficits = e.target.checked; redraw(); } }), 'Fewer than 3 measurable deficits today (1 short-term + 1 long-term is enough)'),
-      funcBox,
-      ideas.length ? [h('label', {}, 'Suggested from today\u2019s findings · tap to add'), ideaPairs.map(fs => h('button', { style: 'display:block;width:100%;text-align:left;margin:6px 0;white-space:pre-line', onclick: () => addGoal(fs) }, (fs.length > 1 ? 'Add both\n' : '') + fs.map(f => f.type + ' · ' + makeGoal(p, d, f)).join('\n')))]
-        : h('p', { className: 'note' }, 'Enter VAS, ROM or MMT above to get suggested goals.'),
+      h('p', {}, h('b', {}, 'Short-term ' + openCount('STG') + '/' + need + ' · Long-term ' + openCount('LTG') + '/' + need)),
+      ideas.length ? [h('label', {}, 'Suggested goals · tap to add'),
+        ideaPairs.length > 1 && h('button', { className: 'primary', style: 'display:block;width:100%;margin:6px 0', onclick: () => addGoal(ideas) }, 'Add all ' + ideas.length + ' suggested goals'),
+        ideaPairs.map(fs => h('button', { style: 'display:block;width:100%;text-align:left;margin:6px 0;white-space:pre-line', onclick: () => addGoal(fs) }, fs.map(f => f.type + ' · ' + makeGoal(p, d, f)).join('\n')))] : null,
+      short && [h('p', { className: 'note' }, 'More suggestions: enter ROM, MMT or Function today in Objective above.'),
+        h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: !!d.fewDeficits, onchange: e => { d.fewDeficits = e.target.checked; redraw(); } }), 'Only 1–2 problems today: 1 short-term + 1 long-term is enough')],
       fold('gadd', 'Make my own goal',
         h('label', {}, 'Type'), chips(['STG', 'LTG'], i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
         gf.type && [h('label', {}, 'Time frame (weeks)'), single(gf, 'weeks', GOAL_WEEKS[gf.type])],
