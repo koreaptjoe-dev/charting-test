@@ -106,7 +106,10 @@ const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).m
 function objectiveText(p, d) {
   if (!reassessing(p, d)) return '';
   const rom = romText(p, d), mmt = mmtText(p, d), tests = testsText(p, d);
-  return [...findText(regionsOf(p, d), d.find), (d.findOther || '').trim(), rom && 'ROM (pain-free active): ' + rom, mmt && 'MMT: ' + mmt, tests && 'Special tests: ' + tests + '.'].filter(Boolean).join('\n');
+  const t = [...findText(regionsOf(p, d), d.find), (d.findOther || '').trim(), rom && 'ROM (pain-free active): ' + rom, mmt && 'MMT: ' + mmt, tests && 'Special tests: ' + tests + '.'].filter(Boolean).join('\n');
+  // owner 2026-12-20: Objective changes on every reassessment day. Unchanged findings are stated, never altered to look different.
+  const last = ((p.prev && p.prev.lastObjective) || '').replace(/\nReassessed .*$/, '').trim();
+  return t && t === last ? t + '\nReassessed ' + day(p) + ': no change in objective findings since last reassessment.' : t;
 }
 // Assessment (advisor review 2026-12-19). Numbers are copied only when both values exist; nothing is estimated.
 const regPhrase = (p, d) => { const sd = sidesOf(p, d); return regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and '); };

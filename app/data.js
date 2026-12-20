@@ -132,7 +132,7 @@ const SHOULDER_TX = {
     'Desk-work posture and reaching training', 'Sport-specific task training (throwing, swinging, pressing)', 'Graded return to weight training'],
 };
 // Other regions' treatment lists are appended below as TX_REGIONS (generated from the template's "<region> 2" sheets).
-// Note: only the cervical sheet has a Therapeutic Activities column; the other regions' "ta" lists are standard functional activities and need the owner's review.
+// Note: only the cervical sheet has a Therapeutic Activities column; the other regions' "ta" lists are standard functional activities (approved by the owner 2026-12-20).
 const TX_REGIONS = Object.assign({ Shoulder: SHOULDER_TX }, {
  "Cervical": {
   "mt": [
