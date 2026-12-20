@@ -145,7 +145,7 @@ const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
 const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
 const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
 // ---- Goals (owner, 2026-12-19): up to 3 short-term + 3 long-term, measurable, status tapped on every reassessment day ----
-const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_MIN = 3, GOAL_MAX = 4, GOAL_LIMIT = 2000; // owner 2026-12-19: 3 to 4 open goals in total, short- and long-term together; a met goal is replaced by a new one // EMR field limit
+const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_EACH = 3, GOAL_LIMIT = 2000; // owner 2026-12-20: at least 3 open short-term and 3 open long-term goals, no upper count; a met goal is replaced by a new one // EMR field limit
 const GOAL_STATUS = ['Met', 'Progressing', 'Not progressing', 'Revised'], GOAL_REASON = ['flare-up', 'missed sessions', 'HEP not done', 'plateau'];
 const day = p => new Date(p.checkIn).toLocaleDateString('en-GB'); // the visit date, not the day the app happens to be open
 const goalsOf = (p, d) => d.goals || (p.prev && p.prev.goals) || [];
@@ -281,8 +281,7 @@ function missing(p) {
   if (!progressOf(p, d)) m.push('assessment');
   if (reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
-    if (d.outlook !== OUTLOOK[2] && !(goalsOpen(p, d, 'STG') && goalsOpen(p, d, 'LTG') && goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG') >= GOAL_MIN)) { LABEL.goalNew = 'Goal: ' + GOAL_MIN + ' to ' + GOAL_MAX + ' open goals in total, at least one short-term and one long-term (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
-    if (goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG') > GOAL_MAX) { LABEL.goalMany = 'Goal: at most ' + GOAL_MAX + ' open goals (now ' + (goalsOpen(p, d, 'STG') + goalsOpen(p, d, 'LTG')) + '). Remove a new goal or mark one Met/Revised'; m.push('goalMany'); }
+    if (d.outlook !== OUTLOOK[2] && (goalsOpen(p, d, 'STG') < GOAL_EACH || goalsOpen(p, d, 'LTG') < GOAL_EACH)) { LABEL.goalNew = 'Goal: at least ' + GOAL_EACH + ' short-term and ' + GOAL_EACH + ' long-term open goals (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
     if (goalText(p, d).length > GOAL_LIMIT) { LABEL.goalLong = 'Goal text is ' + goalText(p, d).length + ' characters (EMR limit ' + GOAL_LIMIT + '): shorten or remove a goal'; m.push('goalLong'); }
     // a goal made today is checked again: a measurement corrected afterwards can make its target wrong
     const old = ((p.prev && p.prev.goals) || []).map(g => g.id), bad = goalsOf(p, d).find(g => !old.includes(g.id) && g.f && goalError(p, d, g.f));
@@ -416,8 +415,8 @@ function entryView(p) {
   const keyLabel = k => { const [r, m, sd] = k.split('|'); return sideName(r, m, sd); };
   const addGoal = (f = gf) => { const err = goalError(p, d, f); if (err) return alert(err);
     d.goals = [...goals, { id: Date.now().toString(36), type: f.type, meas: f.meas, key: f.meas === 'ROM' || f.meas === 'Strength' ? f.key : '', weeks: f.weeks, set: day(p), f: { ...f }, text: makeGoal(p, d, f) }]; if (f === gf) d.gf = {}; redraw(); };
-  const full = openCount('STG') + openCount('LTG') >= GOAL_MAX, same = (g, f) => !goalClosed(g) && g.type === f.type && g.meas === f.meas && (g.key || '') === (f.key || '');
-  const ideas = re && !full ? goalIdeas(p, d, regs, measured('rom'), measured('mmt')).filter(f => !goals.some(g => same(g, f))) : [];
+  const same = (g, f) => !goalClosed(g) && g.type === f.type && g.meas === f.meas && (g.key || '') === (f.key || '');
+  const ideas = re ? goalIdeas(p, d, regs, measured('rom'), measured('mmt')).filter(f => !goals.some(g => same(g, f))) : [];
   const goalCard = !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
         h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
@@ -430,11 +429,11 @@ function entryView(p) {
           (gs[g.id] || {}).s === 'Revised' && h('p', { className: 'note' }, 'The old goal stays on record. Add the revised goal below.')],
         newIds.includes(g.id) && h('div', { className: 'chips' }, h('button', { onclick: () => { d.goals = goals.filter(x => x.id !== g.id); redraw(); } }, 'Remove'),
           g.f && h('button', { onclick: () => { d.gf = { ...g.f }; d.goals = goals.filter(x => x.id !== g.id); openFolds.add('gadd'); redraw(); } }, 'Edit'))]),
-      h('p', { className: 'note' }, GOAL_MIN + ' to ' + GOAL_MAX + ' goals in total · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term'),
+      h('p', { className: 'note' }, 'At least ' + GOAL_EACH + ' short-term and ' + GOAL_EACH + ' long-term · now ' + openCount('STG') + ' short-term, ' + openCount('LTG') + ' long-term'),
       ideas.length ? [h('label', {}, 'Suggested from today\u2019s findings · tap to add'), ideas.map(f => h('button', { style: 'display:block;width:100%;text-align:left;margin:6px 0;white-space:normal', onclick: () => addGoal(f) }, f.type + ' · ' + makeGoal(p, d, f)))]
-        : !full && h('p', { className: 'note' }, 'Enter VAS, ROM or MMT above to get suggested goals.'),
+        : h('p', { className: 'note' }, 'Enter VAS, ROM or MMT above to get suggested goals.'),
       fold('gadd', 'Make my own goal',
-        h('label', {}, 'Type'), chips(['STG', 'LTG'].filter(() => openCount('STG') + openCount('LTG') < GOAL_MAX), i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
+        h('label', {}, 'Type'), chips(['STG', 'LTG'], i => gf.type === i, i => { gf.type = gf.type === i ? '' : i; gf.weeks = ''; }),
         gf.type && [h('label', {}, 'Time frame (weeks)'), single(gf, 'weeks', GOAL_WEEKS[gf.type])],
         h('label', {}, 'Activity'), single(gf, 'act', uniq(regs.flatMap(r => GOAL_ACTIVITIES[r] || []))),
         h('label', {}, 'Measure'), chips(['Pain', 'ROM', 'Strength', 'Activity'], i => gf.meas === i, i => { gf.meas = gf.meas === i ? '' : i; gf.key = ''; gf.x = ''; }),
