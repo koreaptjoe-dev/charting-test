@@ -46,7 +46,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261219g"></script>
+<script src="data.js?v=20261220a"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -154,7 +154,7 @@ const goalLabel = (g, all) => g.type + ' ' + (all.filter(x => x.type === g.type)
 // goals carried from an earlier visit and still open: these need a status today
 const goalsDue = (p, d) => { const old = ((p.prev && p.prev.goals) || []).map(g => g.id); return goalsOf(p, d).filter(g => old.includes(g.id) && !goalClosed(g)); };
 // In a goal sentence: the region is dropped when the movement already names the joint, and a muscle note in brackets is left out for strength.
-const goalName = (r, m, sd, k) => { const n = k === 'mmt' ? m.replace(/\s*\(.*\)/, '') : m; return /hip|knee|wrist|elbow|trunk|cervical|scapular|pelvic|thumb/i.test(n) ? ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + lc(n) : sideName(r, n, sd); };
+const goalName = (r, m, sd, k) => { const n = k === 'mmt' ? m.replace(/\s*\(.*\)/, '') : m; return k === 'mmt' || /hip|knee|wrist|elbow|trunk|cervical|scapular|pelvic|thumb/i.test(n) ? ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + lc(n) : sideName(r, n, sd); };
 const sideName = (r, m, sd) => ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + r.toLowerCase() + ' ' + lc(m);
 const goalNow = (d, g) => { if (g.meas === 'Pain') return d.vasNow ? d.vasNow + '/10' : ''; if (!g.key) return null; // null = this goal has no number to re-measure
   const [r, m, sd] = g.key.split('|'), k = g.meas === 'ROM' ? 'rom' : 'mmt', v = ((d[k + 'List'] || {})[r + '|' + m] || {})[sd]; return v ? withUnit(m, v, k) : ''; };
@@ -242,10 +242,10 @@ const demo = () => {
     { pin: '9000001', name: 'Demo Patient A', checkIn: at(0), visitNo: 3, prev: prev(['Shoulder'], '4/10', 'Pain after golf practice.', 'Progress exercise load and repetitions.',
       'Right shoulder pain with overhead activity.', 'Short-term (2-4 weeks): pain-free overhead reach.\nLong-term (6-8 weeks): return to sport.', {
       txList: ['GH joint play and mobilization', 'Soft tissue release (shoulder, parascapular)', 'Scapular mobilization', 'ER strengthening with Thera-band', 'Scapular retraction rows', 'Scapular motor control training', 'Functional reaching and lifting training', 'Push-pull training', 'Overhead task training'],
-      lastRom: { 'Shoulder|Flexion': { R: '140', L: '170' }, 'Shoulder|ER (90° abd)': { R: '45', L: '80' } }, lastMmt: { 'Shoulder|External rotation': { R: '4-', L: '5' } },
+      lastRom: { 'Shoulder|Flexion': { R: '140', L: '170' }, 'Shoulder|ER (90° abd)': { R: '45', L: '80' } }, lastMmt: { 'Shoulder|Infraspinatus / teres minor (external rotation)': { R: '4-', L: '5' } },
       lastFind: { 'posture|Rounded shoulders': 'on', 'motor|Insufficient scapulohumeral rhythm during shoulder movement': 'Rt.', 'palp|Supraspinatus': 'Rt.' },
       testList: [{ name: 'Hawkins-Kennedy', side: 'R', result: 'positive' }, { name: 'Painful arc', side: 'R', result: 'positive' }],
-      lastObjective: 'Posture / observation: Rounded shoulders.\nMotor control: Insufficient scapulohumeral rhythm during shoulder movement (Rt.).\nROM (pain-free active): Shoulder: Flexion R 140, L 170; ER (90° abd) R 45, L 80.\nMMT: Shoulder: External rotation R 4-/5, L 5/5.\nSpecial tests: Hawkins-Kennedy (R) positive; Painful arc (R) positive.' }) },
+      lastObjective: 'Posture / observation: Rounded shoulders.\nMotor control: Insufficient scapulohumeral rhythm during shoulder movement (Rt.).\nROM (pain-free active): Shoulder: Flexion R 140, L 170; ER (90° abd) R 45, L 80.\nMMT: Shoulder: Infraspinatus / teres minor (external rotation) R 4-/5, L 5/5.\nSpecial tests: Hawkins-Kennedy (R) positive; Painful arc (R) positive.' }) },
     { pin: '9000002', name: 'Demo Patient B', checkIn: at(1.5), visitNo: 5, prev: prev(['Knee'], '5-6/10', 'Pain going down stairs.', 'Continue current treatment plan.',
       'Left anterior knee pain with stairs and squatting.', 'Short-term (2-4 weeks): stairs without pain.\nLong-term (6-8 weeks): return to running.', {
       lastRom: { 'Knee|Flexion': { R: '140', L: '125' } }, lastObjective: 'ROM (pain-free active): Knee: Flexion R 140, L 125.\nMMT: Knee: Knee extension (quadriceps) R 5/5, L 4/5.' }) },
@@ -362,7 +362,7 @@ function entryView(p) {
     const box = list => chips(list, i => { const v = f[key + '|' + bare(i)]; return v === 'on' ? true : v || ''; },
       i => { const k = key + '|' + bare(i), order = i[0] === '*' ? [undefined, 'Rt.', 'Lt.', 'both'] : [undefined, 'on']; const nx = order[(order.indexOf(f[k]) + 1) % order.length]; nx ? f[k] = nx : delete f[k]; });
     return fold('f' + key, label + count(items.filter(i => f[key + '|' + bare(i)]).length), box(top), rest.length ? fold('fm' + key, 'More' + count(rest.filter(i => f[key + '|' + bare(i)]).length), box(rest)) : null); });
-  const measRows = (key, listKey, lastKey) => regs.map(r => [regs.length > 1 && h('label', {}, r), (REGIONS[r][key] || []).map(raw => {
+  const measRows = (key, listKey, lastKey) => regs.map((r, ri) => [regs.length > 1 && h('label', {}, r), (REGIONS[r][key] || []).filter(raw => key !== 'mmt' || !regs.slice(0, ri).some(r0 => (REGIONS[r0].mmt || []).includes(raw))).map(raw => {
     const n = bare(raw), id = r + '|' + n, last = (P[lastKey] || {})[id] || {}, cur = (d[listKey] || {})[id] || {};
     const set = (side, v) => { const L = d[listKey] || (d[listKey] = {}); (L[id] || (L[id] = {}))[side] = v; save(); refresh(); };
     const lastTxt = ['R', 'L', 'V'].filter(k => last[k]).map(k => (k === 'V' ? '' : k + ' ') + last[k]).join(', ');
