@@ -52,7 +52,7 @@
 const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
 const LABEL = { regions: 'Body region', goalNew: 'Goal: at least one short-term and one long-term goal', goalStatus: 'Goal: status for every open goal', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
-  planUpdate: 'Plan update (reassessment day)', testsIncomplete: 'Side and result for every listed test' };
+  planUpdate: 'Plan update (reassessment day)', reSkip: 'Reason for not reassessing', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
 // Owner's rule (2026-12-18): Plan always carries 97140, 97110 and 97530, each x1 for 15 min with about three items.
@@ -68,7 +68,9 @@ const regionsOf = (p, d) => (d.regions || (p.prev && p.prev.regions) || []).filt
 // Side per region (owner, 2026-12-19). Required for limbs, optional for the spine.
 const SIDE_WORD = { 'Rt.': 'right ', 'Lt.': 'left ', 'Both': 'bilateral ' };
 const sidesOf = (p, d) => d.sides || (p.prev && p.prev.sides) || {};
-const due = p => p.visitNo && p.visitNo % 3 === 0;
+const due = p => !!(p.visitNo && (p.visitNo % 3 === 0 || (p.prev && p.prev.reOwed))); // every third visit, or the next visit after a skipped reassessment
+const RE_SKIP = ['time constraint', 'patient unable today (pain or fatigue)', 'acute flare-up treated first'];
+const skipped = (p, d) => due(p) && d.notReassessed; // owner 2026-12-21: a skipped reassessment needs a reason and comes back at the next visit
 const reassessing = (p, d) => (due(p) || d.reToday) && !d.notReassessed;
 
 // ---- chart text. chart() is the single source for the preview, the Ready check and what is sent to the Mac ----
@@ -138,7 +140,7 @@ function assessText(p, d) {
     resp.length && 'Response to treatment: ' + resp.map(lc).join(', ') + '.',
     re && goalsLine(p, d),
     def.length && act.length && 'Remaining ' + regPhrase(p, d) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
-    re && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', re && d.outlook, (d.assessment || '').trim()].filter(Boolean).join(' ');
+    re && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', re && d.outlook, skipped(p, d) && RE_SKIP.includes(d.reSkip) && 'Reassessment due today was not performed (' + d.reSkip + '); it will be done at the next visit.', (d.assessment || '').trim()].filter(Boolean).join(' ');
 }
 // VAS in three parts (owner, 2026-12-19). "Now" is required; minimum and maximum are since the last visit.
 const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
@@ -316,6 +318,7 @@ function missing(p) {
     if (bad) { LABEL.goalFix = 'Goal ' + goalLabel(bad, goalsOf(p, d)) + ': ' + goalError(p, d, bad.f) + ' Remove it and add it again'; m.push('goalFix'); }
     if (goalsDue(p, d).some(g => !goalTap(d, g).s || (goalTap(d, g).s === 'Not progressing' && !goalTap(d, g).reason))) m.push('goalStatus');
   }
+  if (skipped(p, d) && !RE_SKIP.includes(d.reSkip)) m.push('reSkip');
   if (!defOf(d).length || !actOf(p, d).length) m.push('deficit');
   if (reassessing(p, d) && (!d.skilled || !d.outlook)) m.push('skilled');
   if (reassessing(p, d)) {
@@ -429,6 +432,7 @@ function entryView(p) {
       h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'), funcBox,
       due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
     : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
+      skipped(p, d) ? [h('label', {}, 'Reason for not reassessing today'), single(d, 'reSkip', RE_SKIP), h('p', { className: 'note' }, 'Reassessment will be due again at the next visit.')] : null,
       p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
       h('button', { onclick: () => { d.reToday = true; d.notReassessed = false; redraw(); } }, 'Reassess today'));
 
@@ -545,7 +549,7 @@ async function sync() {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
-          complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re,
+          complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re, reOwed: !!skipped(p, d),
           initial: initialOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
