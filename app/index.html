@@ -47,7 +47,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261221b"></script>
+<script src="data.js?v=20261221c"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -241,6 +241,7 @@ const FUNC_UNIT = {
   'Shoulder': { 'reach an overhead shelf': 'reps', 'lift and carry groceries': 'kg' },
   'Elbow': { 'grip and lift a bag': 'kg', 'type or use a mouse': 'min', 'lift a pan': 'reps' },
   'Wrist/Hand': { 'type': 'min', 'push up from a chair': 'reps', 'prepare meals': 'min', 'carry a bag': 'kg' },
+  'Thoracic': { 'sit at work': 'min', 'do computer work': 'min', 'carry a bag': 'kg' },
   'Lumbar': { 'sit at work': 'min', 'stand': 'min', 'walk': 'min', 'lift from the floor': 'kg', 'bend to pick up an object from the floor': 'reps' },
   'Hip': { 'walk': 'min', 'rise from a chair': 'reps', 'squat': 'reps' },
   'Knee': { 'walk': 'min', 'squat': 'reps', 'rise from a chair': 'reps', 'kneel or pray': 'min' },
@@ -322,7 +323,7 @@ const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.s
 function missing(p) {
   const d = state.drafts[p.pin] || {}, c = chart(p, d), regs = regionsOf(p, d), m = [];
   if (!regs.length) m.push('regions');
-  if (regs.some(r => !/Cervical|Lumbar/.test(r) && !sidesOf(p, d)[r])) m.push('side');
+  if (regs.some(r => !/Cervical|Thoracic|Lumbar/.test(r) && !sidesOf(p, d)[r])) m.push('side');
   if (!d.vasNow) m.push('vas');
   if (!c.subjective) m.push('subjective');
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
@@ -532,7 +533,7 @@ function entryView(p) {
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
     h('div', { className: 'card' }, req(h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), 'regions'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); }),
-      regs.map(r => [/Cervical|Lumbar/.test(r) ? h('label', {}, r + ' side (optional)') : req(h('label', {}, r + ' side'), () => !sidesOf(p, d)[r]), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
+      regs.map(r => [/Cervical|Thoracic|Lumbar/.test(r) ? h('label', {}, r + ' side (optional)') : req(h('label', {}, r + ' side'), () => !sidesOf(p, d)[r]), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
     h('div', { className: 'card' }, p.prev
       ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
       : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
