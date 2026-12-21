@@ -447,7 +447,7 @@ function entryView(p) {
   const gInput = (key, label) => { const el = h('input', { type: 'text', value: gf[key] || '', oninput: () => { gf[key] = el.value; save(); } }); return [h('label', {}, label), el]; };
   const measured = k => regs.flatMap(r => (REGIONS[r][k] || []).map(bare).filter(m => !/response|quality|level/.test(m)).flatMap(m => ['R', 'L', 'V'].filter(sd => (((d[k + 'List'] || {})[r + '|' + m] || {})[sd]) || ((((initialOf(p, d) || {})[k] || {})[r + '|' + m] || {})[sd])).map(sd => r + '|' + m + '|' + sd)));
   const keyLabel = k => { const [r, m, sd] = k.split('|'); return sideName(r, m, sd); };
-  const addGoal = (f = gf) => { const fs = [].concat(f), err = fs.map(x => goalError(p, d, x)).find(Boolean); if (err) return alert(err);
+  const addGoal = (f = gf) => { const fs = [].concat(f), open = goals.filter(g => !goalClosed(g)).map(g => g.text), err = fs.map(x => goalError(p, d, x) || (open.includes(makeGoal(p, d, x)) ? 'This goal is already on the list.' : '')).find(Boolean); if (err) return alert(err);
     d.goals = [...goals, ...fs.map((x, i) => ({ id: (Date.now() + i).toString(36), type: x.type, meas: x.meas, key: x.meas === 'ROM' || x.meas === 'Strength' ? x.key : '', weeks: x.weeks, set: day(p), f: { ...x }, text: makeGoal(p, d, x) }))]; if (f === gf) d.gf = {}; redraw(); };
   const same = (g, f) => !goalClosed(g) && g.type === f.type && g.meas === f.meas && (g.key || '') === (f.key || '') && (f.meas !== 'Activity' || (g.f || {}).act === f.act);
   const ideas = re ? goalIdeas(p, d, regs, measured('rom'), measured('mmt')).filter(f => !goals.some(g => same(g, f))) : [];
