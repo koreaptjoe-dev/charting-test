@@ -52,7 +52,7 @@
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
 const MAC = 'https://MacBook-Air.local:8443/app-sync';
-const LABEL = { regions: 'Body region', goalNew: 'Goal: at least one short-term and one long-term goal', goalStatus: 'Goal: status for every open goal', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
+const LABEL = { icd: 'Diagnosis (ICD-10)', complaints: 'Complaints', onset: 'Onset', regions: 'Body region', goalNew: 'Goal: at least one short-term and one long-term goal', goalStatus: 'Goal: status for every open goal', side: 'Side (Rt. / Lt. / Both)', deficit: 'Assessment: remaining deficit and activity', skilled: 'Assessment: why skilled physiotherapy and outlook', vas: 'VAS (now)', subjective: 'Subjective', plan: 'Next plan', rom: 'ROM', assessment: 'Assessment (progress)',
   planUpdate: 'Plan: same as last visit, change a treatment or the next plan', reSkip: 'Reason for not reassessing', testsIncomplete: 'Side and result for every listed test' };
 const PROGRESS = ['Improving', 'No change', 'Worse'];
 const TX_KINDS = [['Manual Therapy', '97140', 'mt'], ['Therapeutic Exercises', '97110', 'te'], ['Therapeutic Activities', '97530', 'ta']];
@@ -73,8 +73,11 @@ const sidesOf = (p, d) => d.sides || (p.prev && p.prev.sides) || {};
 const due = p => !!(p.visitNo && (p.visitNo % 3 === 0 || (p.prev && p.prev.reOwed))); // every third visit, or the next visit after a skipped reassessment
 const RE_SKIP = ['time constraint', 'patient unable today (pain or fatigue)', 'acute flare-up treated first'];
 const skipped = (p, d) => due(p) && d.notReassessed; // owner 2026-12-21: a skipped reassessment needs a reason and comes back at the next visit
-const assessDue = p => !!(p.visitNo && p.visitNo % 5 === 0); // owner 2026-12-21: Objective every 3rd visit, Assessment (skilled need, outlook) every 5th, Plan changes a little every visit
-const reassessing = (p, d) => (due(p) || d.reToday) && !d.notReassessed;
+// Owner 2026-12-21: the first visit is charted in the same app as an initial assessment. Its measurements become the baseline for later visits.
+const isNew = p => p.visitNo === 1, goalsOn = p => GOALS_ON || isNew(p);
+const ONSET_MECH = ['Gradual onset, no injury', 'After a specific injury', 'After surgery', 'After a change in activity or workload', 'Unknown'];
+const assessDue = p => !!(p.visitNo && (p.visitNo % 5 === 0 || isNew(p))); // owner 2026-12-21: Objective every 3rd visit, Assessment (skilled need, outlook) every 5th, Plan changes a little every visit
+const reassessing = (p, d) => isNew(p) || ((due(p) || d.reToday) && !d.notReassessed);
 
 // ---- chart text. chart() is the single source for the preview, the Ready check and what is sent to the Mac ----
 const txGroups = regs => [...TX_KINDS.map(([g, code, k]) => [g, code, uniq(regs.flatMap(r => (TX_REGIONS[r] || {})[k] || []))]), ['Modalities', '', Object.keys(MOD_CODE)]];
@@ -90,6 +93,9 @@ function planText(p, d) {
 }
 function subjText(p, d) {
   const s = d.subj || {}, regs = regPhrase(p, d);
+  if (isNew(p)) return [(d.onset || '').trim() && 'Onset: ' + d.onset.trim() + '.', d.mech && 'Mechanism: ' + lc(d.mech) + '.',
+    ...SUBJ_GROUPS.filter(([k]) => k !== 'change' && k !== 'hep').map(([k, , pre]) => { const v = [].concat(s[k] || []); return v.length ? pre + ': ' + v.map(lc).join(', ') + '.' : ''; }),
+    (d.history || '').trim() && 'Past history / previous treatment: ' + d.history.trim(), (d.subjective || '').trim()].filter(Boolean).join(' ');
   return [s.change && 'The patient reported ' + CHANGE_TEXT[s.change] + (regs ? ' in the ' + regs + ' region' : '') + ' since the last session.',
     ...SUBJ_GROUPS.slice(1).map(([k, , pre]) => { const v = [].concat(s[k] || []); return v.length ? pre + ': ' + v.map(lc).join(', ') + '.' : ''; }),
     (d.subjective || '').trim()].filter(Boolean).join(' ');
@@ -135,7 +141,7 @@ function objectiveText(p, d) {
 // Assessment (advisor review 2026-12-19). Numbers are copied only when both values exist; nothing is estimated.
 const regPhrase = (p, d) => { const sd = sidesOf(p, d); return regionsOf(p, d).map(r => (SIDE_WORD[sd[r]] || '') + r.toLowerCase()).join(' and '); };
 const vasNow = s => ((s || '').match(/Now (\d+(?:\.\d+)?)\/10/) || (s || '').trim().match(/^(\d+(?:\.\d+)?)(?:\/10)?$/) || [])[1]; // '7' and '7/10' both count
-const initialOf = (p, d) => (p.prev && p.prev.initial) || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null);
+const initialOf = (p, d) => isNew(p) ? { date: day(p), vas: d.vasNow ? d.vasNow + '/10' : '', rom: d.romList || {}, mmt: d.mmtList || {} } : (p.prev && p.prev.initial) || (/^\d{2}\/\d{2}\/\d{4}$/.test((d.initDate || '').trim()) ? { date: d.initDate.trim(), vas: (d.initVas || '').trim(), rom: d.initRom || {}, mmt: d.initMmt || {} } : null);
 // Unit for a copied value: typed text stays as typed; a name that carries its own unit (kg, count, s) gets none; the lunge is in cm.
 const withUnit = (name, v, key) => !/^[\d.+-]+$/.test(v) || isFree(name) ? v : /lunge/.test(name) ? v + ' cm' : v + (key === 'rom' ? '°' : '/5');
 const defOf = d => (d.deficit || []).filter(x => DEFICITS.includes(x)); // a renamed button saved in an old draft is ignored
@@ -151,14 +157,15 @@ function assessText(p, d) {
   const re = reassessing(p, d), now = d.vasNow, last = vasNow(p.prev && p.prev.vas), init = initialOf(p, d);
   // a removed button saved in an old draft never reaches the chart
   const resp = (d.resp || []).filter(r => RESPONSE.includes(r) && (re || r !== ROM_RESPONSE)), def = defOf(d), act = actOf(p, d), regs = regionsOf(p, d), prog = progressOf(p, d);
-  const since = re && init ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, 'rom', regs), ...pairs(init.mmt, d.mmtList, 'mmt', regs)].filter(Boolean) : [];
+  const since = re && init && !isNew(p) ? [vasNow(init.vas) && now && 'pain ' + vasNow(init.vas) + '/10 → ' + now + '/10', ...pairs(init.rom, d.romList, 'rom', regs), ...pairs(init.mmt, d.mmtList, 'mmt', regs)].filter(Boolean) : [];
   const overall = basis(p, d) === 'initial'; // the long comparison is only written when first-assessment values exist
-  return [since.length && 'Since initial evaluation (' + init.date + '): ' + since.join('; ') + '.',
+  const dx = isNew(p) ? icdOf(p, d) : [], rp = regPhrase(p, d);
+  return [dx.length && 'Diagnosis: ' + dx.map(c => ICD[c][0] + ' (' + c + ')').join('; ') + '.', since.length && 'Since initial evaluation (' + init.date + '): ' + since.join('; ') + '.',
     prog && (overall ? 'Overall: ' : 'Compared with last visit: ') + prog.toLowerCase() + '.',
     !overall && last && now && 'Pain now ' + last + '/10 → ' + now + '/10.',
     resp.length && 'Response to treatment: ' + resp.map(lc).join(', ') + '.',
     re && goalsLine(p, d),
-    def.length && act.length && 'Remaining ' + regPhrase(p, d) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
+    def.length && act.length && (isNew(p) ? rp[0].toUpperCase() + rp.slice(1) : 'Remaining ' + rp) + ' ' + and(def) + (def.length > 1 ? ' contribute' : ' contributes') + ' to difficulty with ' + and(act) + '.',
     assessDue(p) && d.skilled && 'Skilled physiotherapy is required for ' + d.skilled + '.', assessDue(p) && d.outlook, skipped(p, d) && RE_SKIP.includes(d.reSkip) && 'Reassessment due today was not performed (' + d.reSkip + '); it will be done at the next visit.', (d.assessment || '').trim()].filter(Boolean).join(' ');
 }
 // VAS in three parts (owner, 2026-12-19). "Now" is required; minimum and maximum are since the last visit.
@@ -328,10 +335,11 @@ function missing(p) {
   if (!c.subjective) m.push('subjective');
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
-  if (!progressOf(p, d)) m.push('assessment');
+  if (isNew(p)) { if (!icdOf(p, d).length) m.push('icd'); if (!(d.complaints || '').trim()) m.push('complaints'); if (!(d.onset || '').trim()) m.push('onset'); }
+  if (!isNew(p) && !progressOf(p, d)) m.push('assessment');
   const txKey = l => [...(l || [])].sort().join('|');
   if (p.prev && planOf(p, d) && planOf(p, d) === (p.prev.plan || '').trim() && txKey(d.txList) === txKey(p.prev.txList)) m.push('planUpdate');
-  if (GOALS_ON && reassessing(p, d)) {
+  if (goalsOn(p) && reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
     const need = d.fewDeficits ? 1 : GOAL_EACH; // owner 2026-12-20: with fewer than 3 measurable deficits, one short-term and one long-term goal are enough
     if (d.outlook !== OUTLOOK[2] && (goalsOpen(p, d, 'STG') < need || goalsOpen(p, d, 'LTG') < need)) { LABEL.goalNew = 'Goal: at least ' + need + ' short-term and ' + need + ' long-term open goals (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
@@ -370,7 +378,7 @@ function listView() {
     h('div', { className: 'card' }, state.patients.map(p => {
       const [text, cls] = status(p);
       return h('div', { className: 'row', onclick: () => location.hash = '#/p/' + p.pin },
-        h('span', {}, time(p) + '  ' + p.name, h('small', {}, regionsOf(p, state.drafts[p.pin] || {}).map(r => r + (sidesOf(p, state.drafts[p.pin] || {})[r] ? ' ' + sidesOf(p, state.drafts[p.pin] || {})[r] : '')).join(', '))), h('span', { className: 'tag ' + cls }, text));
+        h('span', {}, time(p) + '  ' + p.name + (isNew(p) ? ' · NEW' : ''), h('small', {}, regionsOf(p, state.drafts[p.pin] || {}).map(r => r + (sidesOf(p, state.drafts[p.pin] || {})[r] ? ' ' + sidesOf(p, state.drafts[p.pin] || {})[r] : '')).join(', '))), h('span', { className: 'tag ' + cls }, text));
     })),
     h('button', { onclick: addPatient }, 'Add patient'),
     h('button', { className: 'primary', onclick: sync }, 'Sync with Mac'),
@@ -393,7 +401,7 @@ function entryView(p) {
     stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete. Tap here to jump to the first one.' : 'Ready to send.');
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
-    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal], ['Diagnosis (ICD-10) · select these in the EMR yourself', icdOf(p, d).map(x => x + ' ' + ICD[x][0]).join('\n')]].filter(([k]) => GOALS_ON || k !== 'Goal')
+    preview.textContent = [...(isNew(p) ? [['Complaints', (d.complaints || '').trim()]] : []), ['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal], ['Diagnosis (ICD-10) · select these in the EMR yourself', icdOf(p, d).map(x => x + ' ' + ICD[x][0]).join('\n')]].filter(([k]) => goalsOn(p) || k !== 'Goal')
       .map(([k, v]) => k + '\n' + (v || '–')).join('\n\n');
   };
   // Typing never re-renders (it would drop the keyboard); taps do.
@@ -415,7 +423,7 @@ function entryView(p) {
 
   // --- Subjective ---
   const s = d.subj || (d.subj = {});
-  const subjBox = SUBJ_GROUPS.map(([k, label, , items, one]) => { const list = k === 'agg' ? uniq([...regs.flatMap(r => REGIONS[r].agg || []), ...AGG_COMMON]) : items;
+  const subjBox = SUBJ_GROUPS.filter(([k]) => !isNew(p) || (k !== 'change' && k !== 'hep')).map(([k, label, , items, one]) => { const list = k === 'agg' ? uniq([...regs.flatMap(r => REGIONS[r].agg || []), ...AGG_COMMON]) : items;
     return fold('s' + k, label + (one ? (s[k] ? ' · ' + s[k] : '') : count((s[k] || []).length)), one ? single(s, k, list) : multi(s, k, list)); });
 
   // --- Objective ---
@@ -450,14 +458,14 @@ function entryView(p) {
   const lastObj = h('div', { className: 'prev' }, P.lastObjective || 'No measurements on this phone.');
   const objective = !regs.length ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective'), h('p', { className: 'note' }, 'Pick a body region first.'))
     : re ? h('div', { className: 'card' },
-      h('span', { className: 'tag warn' }, due(p) ? 'Objective · reassessment due today' : 'Objective · reassessing today'),
+      h('span', { className: 'tag warn' }, isNew(p) ? 'Objective · initial assessment' : due(p) ? 'Objective · reassessment due today' : 'Objective · reassessing today'),
       P.lastObjective && fold('lastobj', 'Last reassessment', lastObj),
       P.lastFind && h('button', { onclick: () => { d.find = { ...P.lastFind }; redraw(); } }, 'Start from last findings, then change'),
       h('label', {}, 'Findings · tap what you saw today'), findBox, field('findOther', 'Other findings'),
       req(h('label', {}, 'ROM and measures (pain-free active)'), 'rom'), h('p', { className: 'note' }, 'A bare number is read as degrees. Type the unit for anything else, e.g. 20 cm.'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
       h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt'), field('mmt', 'Other MMT'),
       mark(h('label', {}, 'Special tests'), false, 'testsIncomplete'), testBox, field('testsOther', 'Other tests'), funcBox,
-      due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
+      isNew(p) ? null : due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
     : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
       fold('remeas', 'Re-measured today · type only what you measured (optional)', h('p', { className: 'note' }, 'Empty rows stay as they were and are written as not reassessed today.'), h('label', {}, 'ROM'), measRows('rom', 'romList', 'lastRom'), h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt')),
       skipped(p, d) ? [req(h('label', {}, 'Reason for not reassessing today'), 'reSkip'), single(d, 'reSkip', RE_SKIP), h('p', { className: 'note' }, 'Reassessment will be due again at the next visit.')] : null,
@@ -486,10 +494,10 @@ function entryView(p) {
   // a short-term and a long-term goal for the same problem are shown and added together
   const pairKey = f => f.meas + '|' + (f.key || '') + '|' + (f.meas === 'Activity' ? f.act : ''), ideaPairs = uniq(ideas.map(pairKey)).map(k => ideas.filter(f => pairKey(f) === k));
   const need = d.fewDeficits ? 1 : GOAL_EACH, short = d.fewDeficits || openCount('STG') < need || openCount('LTG') < need;
-  const goalCard = !GOALS_ON || !re
+  const goalCard = !goalsOn(p) || !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
         h('p', { className: 'note' }, GOALS_ON ? 'Goals are set and reviewed on reassessment days.' : 'Goals stay as written in the initial assessment. Change them in the EMR when needed.')) : null)
-    : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, 'Goal · review today'),
+    : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, isNew(p) ? 'Goal · set today' : 'Goal · review today'),
       goalOld(p) && fold('gold', 'Previous goal (kept as written)', h('div', { className: 'prev' }, goalOld(p))),
       finalGoals(p, d).filter(g => goalShown(p, g)).map(g => [h('div', { className: 'prev' }, goalLabel(g, goals) + ' (set ' + g.set + '): ' + g.text + (goalClosed(g) && g.statusText ? '\n  ' + g.statusText : '')),
         dueIds.includes(g.id) && [chips(GOAL_STATUS, i => (gs[g.id] || {}).s === i, i => gs[g.id] = (gs[g.id] || {}).s === i ? {} : { s: i }),
@@ -531,17 +539,20 @@ function entryView(p) {
   const out = [
     h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
     h('h1', {}, p.name),
-    h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
+    h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '') + (isNew(p) ? ' · Initial assessment' : '')),
     h('div', { className: 'card' }, req(h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), 'regions'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); }),
       regs.map(r => [/Cervical|Thoracic|Lumbar/.test(r) ? h('label', {}, r + ' side (optional)') : req(h('label', {}, r + ' side'), () => !sidesOf(p, d)[r]), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
     h('div', { className: 'card' }, p.prev
       ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
-      : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
+      : isNew(p) ? h('p', { className: 'note' }, 'New patient · initial assessment. Today\'s measurements become the baseline.') : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
+    isNew(p) && h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Complaints'), 'complaints'), field('complaints', 'Chief complaint, in one or two sentences (English)', true)),
     P.complaints && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Complaints · carried over'), h('div', { className: 'prev' }, P.complaints)),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [(lb => l === 'Now' ? req(lb, 'vas') : lb)(h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l])), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
-    h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Subjective'), 'subjective'), field('subjective', "Patient's report today · type here (English)", true), h('label', {}, 'Or tap quick picks'), subjBox),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [(lb => l === 'Now' ? req(lb, 'vas') : lb)(h('label', {}, (isNew(p) ? { Min: 'Lowest in the past week', Now: 'Now', Max: 'Highest in the past week' } : { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' })[l])), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
+    h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Subjective'), 'subjective'),
+      isNew(p) && [(f => [req(f[0], 'onset'), f[1]])(field('onset', 'Onset · when it started (e.g. 3 weeks ago)')), h('label', {}, 'How it started'), single(d, 'mech', ONSET_MECH), field('history', 'Past history / previous treatment (optional)', true)],
+      field('subjective', "Patient's report today · type here (English)", true), h('label', {}, 'Or tap quick picks'), subjBox),
     objective,
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), req(h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), 'assessment'), chips(PROGRESS, i => progressOf(p, d) === i, i => { d.progress = progressOf(p, d) === i ? '' : i; d.progressBasis = basis(p, d); }),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), !isNew(p) && [req(h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), 'assessment'), chips(PROGRESS, i => progressOf(p, d) === i, i => { d.progress = progressOf(p, d) === i ? '' : i; d.progressBasis = basis(p, d); })],
       fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE.filter(r => re || r !== ROM_RESPONSE))),
       req(fold('adef', 'Remaining deficit (pick 1-2)' + count(defOf(d).length), multi(d, 'deficit', DEFICITS)), () => !defOf(d).length),
       req(fold('aact', 'Makes this activity difficult (pick 1-2)' + count(actOf(p, d).length), chips(uniq(regs.flatMap(r => ACTIVITIES[r] || [])), i => actOf(p, d).includes(i), i => { d.act = actOf(p, d); flip(d.act, i); })), () => !actOf(p, d).length),
@@ -552,7 +563,7 @@ function entryView(p) {
       req(h('label', {}, 'Next plan'), 'plan', 'planUpdate'), nextBox, planEl,
       h('label', {}, 'Frequency (optional)'), single(d, 'freq', FREQ)),
     goalCard,
-    initCard,
+    isNew(p) ? null : initCard,
     h('div', { className: 'card' }, fold('preview', 'Chart preview · text that goes to the EMR', preview)),
     stat,
     h('p', { className: 'note' + (hoursLeft(p) < 12 ? ' err' : '') }, hoursLeft(p) > 0 ? 'EMR deadline: ' + hoursLeft(p) + ' h left' : 'EMR deadline passed'),
@@ -568,7 +579,7 @@ function entryView(p) {
       .map(c => h('button', { onclick: () => pickIcd(c) }, c, h('small', {}, ICD[c][0] + (ICD[c][1] ? '' : ' · pick the body region yourself'))))); };
   const icdIn = h('input', { type: 'text', placeholder: 'Code or words, e.g. M25.56 or right knee pain', autocapitalize: 'off', oninput: () => showIcd() });
   showIcd();
-  out.splice(3, 0, h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Diagnosis (ICD-10)'),
+  out.splice(3, 0, h('div', { className: 'card' }, (t => isNew(p) ? req(t, 'icd') : t)(h('span', { className: 'tag' }, 'Diagnosis (ICD-10)')),
     icdSel.map(c => h('div', { className: 'trow' }, h('span', {}, c, h('small', {}, ICD[c][0])), h('button', { style: 'width:auto;margin:0', ariaLabel: 'Remove ' + c, onclick: () => { d.icd = icdSel.filter(x => x !== c); redraw(); } }, '×'))),
     icdIn, icdList, h('p', { className: 'note' }, 'Sets the body region and side below. The code itself is still selected in the EMR by you.')));
   refresh(); // after everything is built, so every required mark is set
@@ -579,7 +590,8 @@ function addPatient() {
   const name = (prompt('Patient name') || '').trim(); if (!name) return;
   const pin = (prompt('PIN') || '').trim(); if (!/^\d{5,10}$/.test(pin)) return alert('PIN must be 5-10 digits.');
   if (state.patients.some(p => p.pin === pin)) return alert('Already in the list.');
-  state.patients.push({ pin, name, checkIn: Date.now(), visitNo: null, prev: null, added: true });
+  const first = confirm('Is this the first visit (initial assessment)?\n\nOK = new patient\nCancel = follow-up visit');
+  state.patients.push({ pin, name, checkIn: Date.now(), visitNo: first ? 1 : null, prev: null, added: true });
   save(); render();
 }
 
@@ -591,7 +603,7 @@ async function sync() {
     const res = await fetch(MAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
-          complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re, reOwed: !!skipped(p, d),
+          complaints: isNew(p) ? (d.complaints || '').trim() : P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re, reOwed: !!skipped(p, d),
           initial: initialOf(p, d), icd: icdOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: re ? c.objective || P.lastObjective : P.lastObjective, lastRom: re ? d.romList : mergeMeas(P.lastRom, d.romList), lastMmt: re ? d.mmtList : mergeMeas(P.lastMmt, d.mmtList),
