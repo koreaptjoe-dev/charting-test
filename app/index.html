@@ -47,7 +47,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261220a"></script>
+<script src="data.js?v=20261221a"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -68,6 +68,7 @@ const lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; // 
 const regionsOf = (p, d) => (d.regions || (p.prev && p.prev.regions) || []).filter(r => REGIONS[r]);
 // Side per region (owner, 2026-12-19). Required for limbs, optional for the spine.
 const SIDE_WORD = { 'Rt.': 'right ', 'Lt.': 'left ', 'Both': 'bilateral ' };
+const icdOf = (p, d) => (d.icd || (p.prev && p.prev.icd) || []).filter(c => ICD[c]); // diagnosis codes picked in the app; the therapist still selects them in the EMR
 const sidesOf = (p, d) => d.sides || (p.prev && p.prev.sides) || {};
 const due = p => !!(p.visitNo && (p.visitNo % 3 === 0 || (p.prev && p.prev.reOwed))); // every third visit, or the next visit after a skipped reassessment
 const RE_SKIP = ['time constraint', 'patient unable today (pain or fatigue)', 'acute flare-up treated first'];
@@ -391,7 +392,7 @@ function entryView(p) {
     stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete. Tap here to jump to the first one.' : 'Ready to send.');
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
-    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal]].filter(([k]) => GOALS_ON || k !== 'Goal')
+    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal], ['Diagnosis (ICD-10) · select these in the EMR yourself', icdOf(p, d).map(x => x + ' ' + ICD[x][0]).join('\n')]].filter(([k]) => GOALS_ON || k !== 'Goal')
       .map(([k, v]) => k + '\n' + (v || '–')).join('\n\n');
   };
   // Typing never re-renders (it would drop the keyboard); taps do.
@@ -556,6 +557,15 @@ function entryView(p) {
     h('p', { className: 'note' + (hoursLeft(p) < 12 ? ' err' : '') }, hoursLeft(p) > 0 ? 'EMR deadline: ' + hoursLeft(p) + ' h left' : 'EMR deadline passed'),
     done,
   ];
+  // --- Diagnosis: picking a code sets the body region and side that the code names ---
+  const icdSel = icdOf(p, d), icdList = h('div', { className: 'pick' });
+  const pickIcd = c => { const [, r, sd] = ICD[c]; d.icd = uniq([...icdSel, c]); if (r) { d.regions = uniq([...regs, r]); if (sd) d.sides = { ...sidesOf(p, d), [r]: sd }; } redraw(); };
+  const icdIn = h('input', { type: 'text', placeholder: 'Code or words, e.g. M25.56 or right knee pain', autocapitalize: 'off', oninput: () => { const q = icdIn.value.toLowerCase().split(/\s+/).filter(Boolean);
+    icdList.replaceChildren(...(q.join('').length < 2 ? [] : Object.entries(ICD).filter(([c, v]) => !icdSel.includes(c) && q.every(w => (c + ' ' + v[0]).toLowerCase().includes(w))).slice(0, 12)
+      .map(([c, v]) => h('button', { onclick: () => pickIcd(c) }, c, h('small', {}, v[0] + (v[1] ? '' : ' · pick the body region yourself')))))); } });
+  out.splice(3, 0, h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Diagnosis (ICD-10)'),
+    icdSel.map(c => h('div', { className: 'trow' }, h('span', {}, c, h('small', {}, ICD[c][0])), h('button', { style: 'width:auto;margin:0', ariaLabel: 'Remove ' + c, onclick: () => { d.icd = icdSel.filter(x => x !== c); redraw(); } }, '×'))),
+    icdIn, icdList, h('p', { className: 'note' }, 'Sets the body region and side below. The code itself is still selected in the EMR by you.')));
   refresh(); // after everything is built, so every required mark is set
   return out;
 }
@@ -577,7 +587,7 @@ async function sync() {
       body: JSON.stringify({ drafts: ready.map(p => { const d = state.drafts[p.pin], P = p.prev || {}, c = chart(p, d), re = reassessing(p, d);
         return { pin: p.pin, name: p.name, checkIn: p.checkIn, visitNo: p.visitNo, added: !!p.added, regions: regionsOf(p, d), sides: sidesOf(p, d), ...c, nextPlan: planOf(p, d),
           complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re, reOwed: !!skipped(p, d),
-          initial: initialOf(p, d),
+          initial: initialOf(p, d), icd: icdOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
           lastObjective: re ? c.objective || P.lastObjective : P.lastObjective, lastRom: re ? d.romList : mergeMeas(P.lastRom, d.romList), lastMmt: re ? d.mmtList : mergeMeas(P.lastMmt, d.mmtList),
           lastFind: re ? d.find : P.lastFind, testList: re ? testRows(p, d) : P.testList }; }) }) });
