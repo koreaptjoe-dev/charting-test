@@ -47,7 +47,7 @@
 <body>
 <main id="app"></main>
 <!-- bump v whenever data.js changes, or a phone can pair the new page with a cached old list file -->
-<script src="data.js?v=20261221a"></script>
+<script src="data.js?v=20261221b"></script>
 <script>
 // ponytail: storage is shared by every page on this github.io origin; move to a dedicated origin before real chart data.
 const KEY = 'charting-app-v3';
@@ -560,9 +560,13 @@ function entryView(p) {
   // --- Diagnosis: picking a code sets the body region and side that the code names ---
   const icdSel = icdOf(p, d), icdList = h('div', { className: 'pick' });
   const pickIcd = c => { const [, r, sd] = ICD[c]; d.icd = uniq([...icdSel, c]); if (r) { d.regions = uniq([...regs, r]); if (sd) d.sides = { ...sidesOf(p, d), [r]: sd }; } redraw(); };
-  const icdIn = h('input', { type: 'text', placeholder: 'Code or words, e.g. M25.56 or right knee pain', autocapitalize: 'off', oninput: () => { const q = icdIn.value.toLowerCase().split(/\s+/).filter(Boolean);
-    icdList.replaceChildren(...(q.join('').length < 2 ? [] : Object.entries(ICD).filter(([c, v]) => !icdSel.includes(c) && q.every(w => (c + ' ' + v[0]).toLowerCase().includes(w))).slice(0, 12)
-      .map(([c, v]) => h('button', { onclick: () => pickIcd(c) }, c, h('small', {}, v[0] + (v[1] ? '' : ' · pick the body region yourself')))))); } });
+  // codes this clinic actually uses come first; with nothing typed, the most used ones are offered
+  const icdOrder = [...ICD_COMMON, ...Object.keys(ICD).filter(c => !ICD_COMMON.includes(c))];
+  const showIcd = () => { const q = icdIn.value.toLowerCase().split(/\s+/).filter(Boolean), typed = q.join('').length >= 2;
+    icdList.replaceChildren(...(typed ? icdOrder.filter(c => !icdSel.includes(c) && q.every(w => (c + ' ' + ICD[c][0]).toLowerCase().includes(w))).slice(0, 12) : icdSel.length ? [] : ICD_COMMON.slice(0, 8))
+      .map(c => h('button', { onclick: () => pickIcd(c) }, c, h('small', {}, ICD[c][0] + (ICD[c][1] ? '' : ' · pick the body region yourself'))))); };
+  const icdIn = h('input', { type: 'text', placeholder: 'Code or words, e.g. M25.56 or right knee pain', autocapitalize: 'off', oninput: () => showIcd() });
+  showIcd();
   out.splice(3, 0, h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Diagnosis (ICD-10)'),
     icdSel.map(c => h('div', { className: 'trow' }, h('span', {}, c, h('small', {}, ICD[c][0])), h('button', { style: 'width:auto;margin:0', ariaLabel: 'Remove ' + c, onclick: () => { d.icd = icdSel.filter(x => x !== c); redraw(); } }, '×'))),
     icdIn, icdList, h('p', { className: 'note' }, 'Sets the body region and side below. The code itself is still selected in the EMR by you.')));
