@@ -106,8 +106,24 @@ const TEST_META = {}; Object.values(REGIONS).forEach(R => R.tests.forEach(([, na
 // Rows start from the previous visit's tests with the result blank: nothing is recorded until side and result are tapped.
 const testRows = (p, d) => d.testList || ((p.prev && p.prev.testList) || []).map(t => ({ name: t.name, side: t.side, result: '' }));
 const testsText = (p, d) => [...testRows(p, d).filter(t => t.side && t.result).map(t => t.name + (t.side === '-' ? ' ' : ' (' + t.side + ') ') + t.result), (d.testsOther || '').trim()].filter(Boolean).join('; ');
+// Owner 2026-12-21: on an ordinary follow-up day the therapist types only what was re-measured. Each value is compared with the
+// initial assessment (or, without one, the last reassessment); a value not typed today is stated as not reassessed, never as measured.
+// "increased / decreased" states the number only: whether that is an improvement is the therapist's judgement in Assessment.
+const enteredToday = (d, key) => Object.values(d[key + 'List'] || {}).some(v => Object.values(v).some(Boolean));
+function cmpLines(p, d, key) {
+  const P = p.prev || {}, init = initialOf(p, d), list = d[key + 'List'] || {}, lastL = P[key === 'rom' ? 'lastRom' : 'lastMmt'] || {};
+  return regionsOf(p, d).flatMap((r, ri, regs) => (REGIONS[r][key] || []).filter(raw => key !== 'mmt' || !regs.slice(0, ri).some(r0 => (REGIONS[r0].mmt || []).includes(raw))).flatMap(raw => { const n = bare(raw), id = r + '|' + n;
+    return ['R', 'L', 'V'].map(sd => { const now = (list[id] || {})[sd], i0 = init && ((init[key] || {})[id] || {})[sd], base = i0 || (lastL[id] || {})[sd];
+      if (!now && !base) return '';
+      const nm = key === 'mmt' ? ({ R: 'Rt. ', L: 'Lt. ', V: '' })[sd] + lc(n) : sideName(r, n, sd), N = nm[0].toUpperCase() + nm.slice(1), u = v => withUnit(n, v, key), from = i0 ? 'initial assessment ' + init.date : 'last reassessment';
+      if (!now) return N + ': ' + u(base) + ' (' + from + '; not reassessed today).';
+      if (!base) return N + ': ' + u(now) + '.';
+      const num = /^[\d.]+$/.test(base) && /^[\d.]+$/.test(now);
+      return N + (now === base ? ' unchanged at ' + u(now) : (num ? (+now > +base ? ' increased' : ' decreased') : ' changed') + ' from ' + u(base) + ' to ' + u(now)) + ' (' + from + ').'; }).filter(Boolean); }));
+}
 function objectiveText(p, d) {
-  if (!reassessing(p, d)) return '';
+  if (!reassessing(p, d)) return enteredToday(d, 'rom') || enteredToday(d, 'mmt')
+    ? ['Re-measured on ' + day(p) + ':', ...cmpLines(p, d, 'rom'), ...cmpLines(p, d, 'mmt'), (p.prev || {}).lastObjective ? 'Other objective findings: as recorded at the last reassessment.' : ''].filter(Boolean).join('\n') : '';
   const rom = romText(p, d), mmt = mmtText(p, d), tests = testsText(p, d);
   const t = [...findText(regionsOf(p, d), d.find), (d.findOther || '').trim(), rom && 'ROM (pain-free active): ' + rom, mmt && 'MMT: ' + mmt, tests && 'Special tests: ' + tests + '.', funcText(d) && 'Function today (patient-reported): ' + funcText(d) + '.'].filter(Boolean).join('\n');
   // owner 2026-12-20: Objective changes on every reassessment day. Unchanged findings are stated, never altered to look different.
@@ -408,11 +424,12 @@ function entryView(p) {
   const measRows = (key, listKey, lastKey) => regs.map((r, ri) => [regs.length > 1 && h('label', {}, r), (REGIONS[r][key] || []).filter(raw => key !== 'mmt' || !regs.slice(0, ri).some(r0 => (REGIONS[r0].mmt || []).includes(raw))).map(raw => {
     const n = bare(raw), id = r + '|' + n, last = (P[lastKey] || {})[id] || {}, cur = (d[listKey] || {})[id] || {};
     const set = (side, v) => { const L = d[listKey] || (d[listKey] = {}); (L[id] || (L[id] = {}))[side] = v; save(); refresh(); };
-    const lastTxt = ['R', 'L', 'V'].filter(k => last[k]).map(k => (k === 'V' ? '' : k + ' ') + last[k]).join(', ');
+    const sv = o => ['R', 'L', 'V'].filter(k => o[k]).map(k => (k === 'V' ? '' : k + ' ') + o[k]).join(', '), ini = lastKey ? sv((((initialOf(p, d) || {})[key]) || {})[id] || {}) : '';
+    const lastTxt = [ini && 'Initial: ' + ini, sv(last) && 'Last: ' + sv(last)].filter(Boolean).join(' · ');
     const ctl = side => key === 'mmt' && !isFree(n)
       ? h('select', { ariaLabel: n + ' ' + side, onchange: e => set(side, e.target.value) }, GRADES.map(g => h('option', { value: g, selected: g === (cur[side] || '') }, g || '–')))
       : h('input', { type: 'text', inputMode: /level|quality|response/.test(n) ? 'text' : 'decimal', value: cur[side] || '', ariaLabel: n + ' ' + side, oninput: e => set(side, e.target.value.trim()) });
-    return h('div', { className: 'trow' }, h('span', {}, key === 'rom' ? h('details', {}, h('summary', {}, n), h('small', {}, 'Normal: ' + ((ROM_NORMAL[r] || {})[n] || 'not listed') + ((ROM_HOW[r] || {})[n] ? ' · ' + ROM_HOW[r][n] : '') + ' · ', video(r + ' ' + n + ' goniometry'))) : n, lastTxt && h('small', {}, 'Last: ' + lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
+    return h('div', { className: 'trow' }, h('span', {}, key === 'rom' ? h('details', {}, h('summary', {}, n), h('small', {}, 'Normal: ' + ((ROM_NORMAL[r] || {})[n] || 'not listed') + ((ROM_HOW[r] || {})[n] ? ' · ' + ROM_HOW[r][n] : '') + ' · ', video(r + ' ' + n + ' goniometry'))) : n, lastTxt && h('small', {}, lastTxt)), raw[0] === '*' ? ['R', 'L'].map(sd => [h('b', {}, sd), ctl(sd)]) : ctl('V'));
   })]);
   const rows = testRows(p, d);
   const commit = () => { d.testList = rows; redraw(); };
@@ -438,6 +455,7 @@ function entryView(p) {
       mark(h('label', {}, 'Special tests'), false, 'testsIncomplete'), testBox, field('testsOther', 'Other tests'), funcBox,
       due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
     : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
+      fold('remeas', 'Re-measured today · type only what you measured (optional)', h('p', { className: 'note' }, 'Empty rows stay as they were and are written as not reassessed today.'), h('label', {}, 'ROM'), measRows('rom', 'romList', 'lastRom'), h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt')),
       skipped(p, d) ? [req(h('label', {}, 'Reason for not reassessing today'), 'reSkip'), single(d, 'reSkip', RE_SKIP), h('p', { className: 'note' }, 'Reassessment will be due again at the next visit.')] : null,
       p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
       h('button', { onclick: () => { d.reToday = true; d.notReassessed = false; redraw(); } }, 'Reassess today'));
@@ -464,9 +482,9 @@ function entryView(p) {
   // a short-term and a long-term goal for the same problem are shown and added together
   const pairKey = f => f.meas + '|' + (f.key || '') + '|' + (f.meas === 'Activity' ? f.act : ''), ideaPairs = uniq(ideas.map(pairKey)).map(k => ideas.filter(f => pairKey(f) === k));
   const need = d.fewDeficits ? 1 : GOAL_EACH, short = d.fewDeficits || openCount('STG') < need || openCount('LTG') < need;
-  const goalCard = !GOALS_ON ? null : !re
+  const goalCard = !GOALS_ON || !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
-        h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
+        h('p', { className: 'note' }, GOALS_ON ? 'Goals are set and reviewed on reassessment days.' : 'Goals stay as written in the initial assessment. Change them in the EMR when needed.')) : null)
     : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, 'Goal · review today'),
       goalOld(p) && fold('gold', 'Previous goal (kept as written)', h('div', { className: 'prev' }, goalOld(p))),
       finalGoals(p, d).filter(g => goalShown(p, g)).map(g => [h('div', { className: 'prev' }, goalLabel(g, goals) + ' (set ' + g.set + '): ' + g.text + (goalClosed(g) && g.statusText ? '\n  ' + g.statusText : '')),
@@ -517,7 +535,7 @@ function entryView(p) {
       : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
     P.complaints && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Complaints · carried over'), h('div', { className: 'prev' }, P.complaints)),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [(lb => l === 'Now' ? req(lb, 'vas') : lb)(h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l])), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
-    h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Subjective'), 'subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
+    h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Subjective'), 'subjective'), field('subjective', "Patient's report today · type here (English)", true), h('label', {}, 'Or tap quick picks'), subjBox),
     objective,
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), req(h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), 'assessment'), chips(PROGRESS, i => progressOf(p, d) === i, i => { d.progress = progressOf(p, d) === i ? '' : i; d.progressBasis = basis(p, d); }),
       fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE.filter(r => re || r !== ROM_RESPONSE))),
@@ -549,6 +567,7 @@ function addPatient() {
   save(); render();
 }
 
+const mergeMeas = (a, b) => { if (!a && !b) return a; const o = { ...(a || {}) }; Object.entries(b || {}).forEach(([k, v]) => o[k] = { ...(o[k] || {}), ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) }); return o; };
 async function sync() {
   const ready = state.patients.filter(p => status(p)[1] === 'ok');
   const el = document.getElementById('syncmsg'); el.className = 'note'; el.textContent = 'Connecting…';
@@ -559,7 +578,7 @@ async function sync() {
           complaints: P.complaints, goals: finalGoals(p, d), goalOld: goalOld(p), txList: d.txList || [], reassessed: re, reOwed: !!skipped(p, d),
           initial: initialOf(p, d),
           // measurements and findings carry forward from the last reassessment, not from a day they were not taken
-          lastObjective: c.objective || P.lastObjective, lastRom: re ? d.romList : P.lastRom, lastMmt: re ? d.mmtList : P.lastMmt,
+          lastObjective: re ? c.objective || P.lastObjective : P.lastObjective, lastRom: re ? d.romList : mergeMeas(P.lastRom, d.romList), lastMmt: re ? d.mmtList : mergeMeas(P.lastMmt, d.mmtList),
           lastFind: re ? d.find : P.lastFind, testList: re ? testRows(p, d) : P.testList }; }) }) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
