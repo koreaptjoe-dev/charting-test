@@ -27,6 +27,7 @@
   .back { width: auto; border: 0; background: none; color: var(--navy); padding: 4px 0; margin: 0 0 6px; }
   .note { font-size: 14px; color: var(--muted); } .err { color: var(--bad); } .good { color: var(--ok); }
   summary { color: var(--navy); font-size: 14px; margin-top: 6px; }
+  .req::after { content: ' *'; color: var(--bad); font-weight: 700; } .miss { color: var(--bad) !important; font-weight: 700; } .miss::after { content: ' * required'; }
   .trow { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .trow span { flex: 1 1 100%; } .trow button, .pick button { width: auto; margin: 0; padding: 7px 11px; font-size: 14px; }
   .trow button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
@@ -147,7 +148,8 @@ const VAS_PARTS = [['vasMin', 'Min'], ['vasNow', 'Now'], ['vasMax', 'Max']];
 const vasText = d => VAS_PARTS.filter(([k]) => d[k]).map(([k, l]) => l + ' ' + d[k] + '/10').join(', ');
 const video = q => h('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener' }, '▶ Videos');
 // ---- Goals (owner, 2026-12-19): up to 3 short-term + 3 long-term, measurable, status tapped on every reassessment day ----
-const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_EACH = 3, GOAL_LIMIT = 2000; // owner 2026-12-20: at least 3 open short-term and 3 open long-term goals, no upper count; a met goal is replaced by a new one // EMR field limit
+const GOAL_WEEKS = { STG: ['2', '3', '4'], LTG: ['4', '5', '6', '8'] }, GOAL_EACH = 3, GOAL_LIMIT = 2000, GOALS_ON = false; // owner 2026-12-21: goals are written in the initial assessment chart, so the follow-up app does not ask for them (true brings the Goal card back)
+// // owner 2026-12-20: at least 3 open short-term and 3 open long-term goals, no upper count; a met goal is replaced by a new one // EMR field limit
 const GOAL_STATUS = ['Met', 'Progressing', 'Not progressing', 'Revised'], GOAL_REASON = ['flare-up', 'missed sessions', 'HEP not done', 'plateau'];
 const day = p => new Date(p.checkIn).toLocaleDateString('en-GB'); // the visit date, not the day the app happens to be open
 const goalsOf = (p, d) => d.goals || (p.prev && p.prev.goals) || [];
@@ -308,7 +310,7 @@ function missing(p) {
   txGroups(regs).forEach(([g, code, items]) => { if (code && txSel(d, items).length < TX_MIN) { LABEL['tx' + code] = g + ' (' + code + '): pick ' + TX_MIN + ' or more'; m.push('tx' + code); } });
   if (!planOf(p, d)) m.push('plan');
   if (!progressOf(p, d)) m.push('assessment');
-  if (reassessing(p, d)) {
+  if (GOALS_ON && reassessing(p, d)) {
     // the minimum is waived only when the therapist has chosen the discharge outlook
     const need = d.fewDeficits ? 1 : GOAL_EACH; // owner 2026-12-20: with fewer than 3 measurable deficits, one short-term and one long-term goal are enough
     if (d.outlook !== OUTLOOK[2] && (goalsOpen(p, d, 'STG') < need || goalsOpen(p, d, 'LTG') < need)) { LABEL.goalNew = 'Goal: at least ' + need + ' short-term and ' + need + ' long-term open goals (now ' + goalsOpen(p, d, 'STG') + ' short-term, ' + goalsOpen(p, d, 'LTG') + ' long-term)'; m.push('goalNew'); }
@@ -362,12 +364,16 @@ function entryView(p) {
   const P = p.prev || {}, regs = regionsOf(p, d), re = reassessing(p, d);
   const stat = h('p', { className: 'note' }), preview = h('div', { className: 'prev' });
   const done = h('button', { className: 'primary', onclick: () => location.hash = '' });
+  // required fields get a star; while still missing they turn red. A test is a missing() key or a function.
+  const marks = [], mark = (el, star, ...tests) => { const t = el.tagName === 'DETAILS' ? el.firstChild : el; if (star) t.classList.add('req'); marks.push([t, m => tests.some(x => typeof x === 'function' ? x() : m.includes(x))]); return el; }, req = (el, ...tests) => mark(el, true, ...tests);
+  stat.onclick = () => { const x = marks.find(([el]) => el.classList.contains('miss')); if (x) x[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   const refresh = () => {
     const m = missing(p), c = chart(p, d);
-    stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete.' : 'Ready to send.');
+    marks.forEach(([el, t]) => el.classList.toggle('miss', t(m)));
+    stat.textContent = (m.length ? 'Missing: ' + m.map(k => LABEL[k]).join(', ') + '. Not sent to the EMR until complete. Tap here to jump to the first one.' : 'Ready to send.');
     stat.className = 'note ' + (m.length ? 'err' : 'good');
     done.textContent = m.length ? 'Save as draft' : 'Done';
-    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal]]
+    preview.textContent = [['VAS Scale', c.vas], ['Subjective', c.subjective], ['Objective', c.objective || (P.lastObjective ? '(carried over) ' + P.lastObjective : '')], ['Assessment', c.assessment], ['Plan', c.plan], ['Goal', c.goal]].filter(([k]) => GOALS_ON || k !== 'Goal')
       .map(([k, v]) => k + '\n' + (v || '–')).join('\n\n');
   };
   // Typing never re-renders (it would drop the keyboard); taps do.
@@ -381,7 +387,7 @@ function entryView(p) {
   const count = n => n ? ' · ' + n : '';
   const fGet = a => (d.funcList || []).find(x => x.act === a) || {}, fSet = (a, k, v) => { const fl = d.funcList || (d.funcList = []); let x = fl.find(x => x.act === a); if (!x) fl.push(x = { act: a, unit: funcUnit(regs, a), amt: '', pain: '' }); x[k] = v; save(); }; // reads the list at call time: typing does not re-render
   const funcActs = uniq(regs.flatMap(r => Object.keys(FUNC_UNIT[r] || {})));
-  const funcBox = funcActs.length ? fold('func', 'Function today · what the patient can do now (optional)' + count(funcRows(d).length), h('p', { className: 'note' }, 'Only what the patient reported or did today: amount and the pain at that amount. Gives activity goals below.'),
+  const funcBox = funcActs.length ? fold('func', 'Function today · what the patient can do now (optional)' + count(funcRows(d).length), h('p', { className: 'note' }, 'Only what the patient reported or did today: amount and the pain at that amount.'),
     funcActs.map(a => h('div', { className: 'trow' }, h('span', {}, a + ' (' + funcUnit(regs, a) + ')'),
       h('input', { type: 'text', inputMode: 'decimal', value: fGet(a).amt || '', ariaLabel: a + ' amount', oninput: e => fSet(a, 'amt', e.target.value.trim()), onchange: redraw }),
       h('b', {}, 'pain'), h('select', { ariaLabel: a + ' pain', onchange: e => { fSet(a, 'pain', e.target.value); redraw(); } }, ['', ...Array(11).keys()].map(v => h('option', { value: String(v), selected: String(v) === String(fGet(a).pain ?? '') }, v === '' ? '–' : String(v))))))) : null;
@@ -427,12 +433,12 @@ function entryView(p) {
       P.lastObjective && fold('lastobj', 'Last reassessment', lastObj),
       P.lastFind && h('button', { onclick: () => { d.find = { ...P.lastFind }; redraw(); } }, 'Start from last findings, then change'),
       h('label', {}, 'Findings · tap what you saw today'), findBox, field('findOther', 'Other findings'),
-      h('label', {}, 'ROM and measures (pain-free active)'), h('p', { className: 'note' }, 'A bare number is read as degrees. Type the unit for anything else, e.g. 20 cm.'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
+      req(h('label', {}, 'ROM and measures (pain-free active)'), 'rom'), h('p', { className: 'note' }, 'A bare number is read as degrees. Type the unit for anything else, e.g. 20 cm.'), measRows('rom', 'romList', 'lastRom'), field('rom', 'Other ROM'),
       h('label', {}, 'MMT'), measRows('mmt', 'mmtList', 'lastMmt'), field('mmt', 'Other MMT'),
-      h('label', {}, 'Special tests'), testBox, field('testsOther', 'Other tests'), funcBox,
+      mark(h('label', {}, 'Special tests'), false, 'testsIncomplete'), testBox, field('testsOther', 'Other tests'), funcBox,
       due(p) ? h('label', { className: 'check' }, box, 'Not reassessed today') : h('button', { onclick: () => { d.reToday = false; redraw(); } }, 'Cancel reassessment'))
     : h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Objective · carried over'), lastObj,
-      skipped(p, d) ? [h('label', {}, 'Reason for not reassessing today'), single(d, 'reSkip', RE_SKIP), h('p', { className: 'note' }, 'Reassessment will be due again at the next visit.')] : null,
+      skipped(p, d) ? [req(h('label', {}, 'Reason for not reassessing today'), 'reSkip'), single(d, 'reSkip', RE_SKIP), h('p', { className: 'note' }, 'Reassessment will be due again at the next visit.')] : null,
       p.visitNo && !due(p) ? h('p', { className: 'note' }, 'Next reassessment: visit ' + (p.visitNo + 3 - p.visitNo % 3)) : null,
       h('button', { onclick: () => { d.reToday = true; d.notReassessed = false; redraw(); } }, 'Reassess today'));
 
@@ -458,7 +464,7 @@ function entryView(p) {
   // a short-term and a long-term goal for the same problem are shown and added together
   const pairKey = f => f.meas + '|' + (f.key || '') + '|' + (f.meas === 'Activity' ? f.act : ''), ideaPairs = uniq(ideas.map(pairKey)).map(k => ideas.filter(f => pairKey(f) === k));
   const need = d.fewDeficits ? 1 : GOAL_EACH, short = d.fewDeficits || openCount('STG') < need || openCount('LTG') < need;
-  const goalCard = !re
+  const goalCard = !GOALS_ON ? null : !re
     ? (goalText(p, d) ? h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Goal · carried over'), h('div', { className: 'prev' }, goalText(p, d)),
         h('p', { className: 'note' }, 'Goals are set and reviewed on reassessment days.')) : null)
     : h('div', { className: 'card' }, h('span', { className: 'tag warn' }, 'Goal · review today'),
@@ -493,36 +499,35 @@ function entryView(p) {
   const groups = txGroups(regs), lastTx = P.txList || [];
   const txBox = [
     lastTx.length ? h('button', { onclick: () => { d.txList = [...lastTx]; redraw(); } }, 'Same treatment as last visit') : null,
-    groups.map(([g, code, items]) => fold('x' + g, g + (code ? ' (' + code + ') · ' + txSel(d, items).length + ' of ' + TX_AIM : ' · optional'), multi(d, 'txList', items))),
+    groups.map(([g, code, items]) => (f => code ? req(f, 'tx' + code) : f)(fold('x' + g, g + (code ? ' (' + code + ') · ' + txSel(d, items).length + ' of ' + TX_AIM : ' · optional'), multi(d, 'txList', items)))),
   ];
   const plan = planOf(p, d);
   const planEl = h('textarea', { value: plan, autocapitalize: 'sentences', oninput: () => { d.plan = planEl.value; save(); refresh(); } });
   // Adding or removing a sentence is a change, so the "reviewed, no change" mark is dropped.
   const nextBox = chips(NEXT_PLAN, i => plan.includes(i), i => { const base = plan.replace(' (reviewed, no change)', ''); d.plan = base.includes(i) ? base.replace(i, '').replace(/\s+/g, ' ').trim() : (base + ' ' + i).trim(); });
 
-  refresh();
-  return [
+  const out = [
     h('button', { className: 'back', onclick: () => location.hash = '' }, '‹ Today'),
     h('h1', {}, p.name),
     h('p', { className: 'sub' }, 'PIN ' + p.pin + (p.visitNo ? ' · Visit ' + p.visitNo : '')),
-    h('div', { className: 'card' }, h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); }),
-      regs.map(r => [h('label', {}, r + ' side' + (/Cervical|Lumbar/.test(r) ? ' (optional)' : '')), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
+    h('div', { className: 'card' }, req(h('span', { className: 'tag' + (regs.length ? '' : ' warn') }, 'Body region'), 'regions'), chips(Object.keys(REGIONS), i => regs.includes(i), i => { d.regions = [...regs]; flip(d.regions, i); }),
+      regs.map(r => [/Cervical|Lumbar/.test(r) ? h('label', {}, r + ' side (optional)') : req(h('label', {}, r + ' side'), () => !sidesOf(p, d)[r]), chips(Object.keys(SIDE_WORD), i => sidesOf(p, d)[r] === i, i => { const sd = sidesOf(p, d); d.sides = { ...sd, [r]: sd[r] === i ? '' : i }; })])),
     h('div', { className: 'card' }, p.prev
       ? fold('prev', 'Previous visit · ' + P.date + ' · VAS ' + P.vas, h('div', { className: 'prev' }, 'S: ' + P.subjective + (P.tx ? '\nPlan: ' + P.tx : '') + '\nNext plan: ' + P.plan))
       : h('p', { className: 'note' }, 'No previous chart on this phone. Check the EMR.')),
     P.complaints && h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Complaints · carried over'), h('div', { className: 'prev' }, P.complaints)),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l]), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'VAS Scale'), VAS_PARTS.map(([k, l]) => [(lb => l === 'Now' ? req(lb, 'vas') : lb)(h('label', {}, { Min: 'Minimum since last visit', Now: 'Now', Max: 'Maximum since last visit' }[l])), single(d, k, [...Array(11).keys()].map(String), 'vas')])),
+    h('div', { className: 'card' }, req(h('span', { className: 'tag' }, 'Subjective'), 'subjective'), subjBox, field('subjective', "Patient's own words / note (optional)", true)),
     objective,
-    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), chips(PROGRESS, i => progressOf(p, d) === i, i => { d.progress = progressOf(p, d) === i ? '' : i; d.progressBasis = basis(p, d); }),
+    h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Assessment'), req(h('label', {}, (re && initialOf(p, d) ? 'Overall progress since initial evaluation' : 'Progress since last visit') + ' (your judgement)'), 'assessment'), chips(PROGRESS, i => progressOf(p, d) === i, i => { d.progress = progressOf(p, d) === i ? '' : i; d.progressBasis = basis(p, d); }),
       fold('aresp', 'Response to treatment today' + count((d.resp || []).length), multi(d, 'resp', RESPONSE.filter(r => re || r !== ROM_RESPONSE))),
-      fold('adef', 'Remaining deficit (pick 1-2)' + count(defOf(d).length), multi(d, 'deficit', DEFICITS)),
-      fold('aact', 'Makes this activity difficult (pick 1-2)' + count(actOf(p, d).length), chips(uniq(regs.flatMap(r => ACTIVITIES[r] || [])), i => actOf(p, d).includes(i), i => { d.act = actOf(p, d); flip(d.act, i); })),
-      re && [fold('askill', 'Why skilled physiotherapy is needed (pick 1)' + (d.skilled ? ' · 1' : ''), single(d, 'skilled', SKILLED)), fold('aout', 'Outlook (pick 1)' + (d.outlook ? ' · 1' : ''), single(d, 'outlook', OUTLOOK))],
+      req(fold('adef', 'Remaining deficit (pick 1-2)' + count(defOf(d).length), multi(d, 'deficit', DEFICITS)), () => !defOf(d).length),
+      req(fold('aact', 'Makes this activity difficult (pick 1-2)' + count(actOf(p, d).length), chips(uniq(regs.flatMap(r => ACTIVITIES[r] || [])), i => actOf(p, d).includes(i), i => { d.act = actOf(p, d); flip(d.act, i); })), () => !actOf(p, d).length),
+      re && [req(fold('askill', 'Why skilled physiotherapy is needed (pick 1)' + (d.skilled ? ' · 1' : ''), single(d, 'skilled', SKILLED)), () => !d.skilled), req(fold('aout', 'Outlook (pick 1)' + (d.outlook ? ' · 1' : ''), single(d, 'outlook', OUTLOOK)), () => !d.outlook)],
       field('assessment', 'Assessment note (optional)', true)),
     h('div', { className: 'card' }, h('span', { className: 'tag' }, 'Plan'), h('label', {}, 'Treatment today' + (regs.length ? ' · ' + regs.join(', ') : '')), txBox,
       fold('edu', 'Education / HEP' + count((d.edu || []).length), multi(d, 'edu', EDUCATION)), field('tx', 'Treatment details / other', true),
-      h('label', {}, 'Next plan'), nextBox, planEl,
+      req(h('label', {}, 'Next plan'), 'plan', 'planUpdate'), nextBox, planEl,
       due(p) && P.plan ? h('button', { onclick: () => { d.plan = P.plan.trim() + ' (reviewed, no change)'; redraw(); } }, 'Plan reviewed, no change') : null,
       h('label', {}, 'Frequency (optional)'), single(d, 'freq', FREQ)),
     goalCard,
@@ -532,6 +537,8 @@ function entryView(p) {
     h('p', { className: 'note' + (hoursLeft(p) < 12 ? ' err' : '') }, hoursLeft(p) > 0 ? 'EMR deadline: ' + hoursLeft(p) + ' h left' : 'EMR deadline passed'),
     done,
   ];
+  refresh(); // after everything is built, so every required mark is set
+  return out;
 }
 
 function addPatient() {
